@@ -1,0 +1,11 @@
+[Unit]
+Requires=tailscale-ready.service
+After=tailscale-ready.service
+ConditionFileNotEmpty=
+ConditionFileNotEmpty={{ consul_config_dir }}/consul.hcl
+
+[Service]
+EnvironmentFile=
+EnvironmentFile=-{{ consul_config_dir }}/consul.env
+ExecStart=
+ExecStart=/usr/bin/consul agent -config-dir={{ consul_config_dir }}

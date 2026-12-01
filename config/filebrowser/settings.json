@@ -1,0 +1,9 @@
+{
+  "port": 8081,
+  "baseURL": "",
+  "address": "0.0.0.0",
+  "log": "stdout",
+  "database": "/srv/filebrowser.db",
+  "root": "/srv",
+  "noauth": true
+}

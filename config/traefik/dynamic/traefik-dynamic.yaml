@@ -1,0 +1,89 @@
+http:
+  routers:
+    # Traefik dashboard
+    dashboard:
+      rule: "Host(`traefik.private.2kb.zip`)"
+      entryPoints:
+        - websecure-private
+      service: api@internal
+      middlewares: [forwarded-headers, tinyauth@consulcatalog]
+    # Nomad endpoint
+    nomad:
+      rule: "Host(`nomad.private.2kb.zip`)"
+      entryPoints:
+        - websecure-private
+      service: nomad-service
+      middlewares: [control-plane-admins, forwarded-headers]
+    consul:
+      rule: "Host(`consul.private.2kb.zip`)"
+      entryPoints:
+        - websecure-private
+      service: consul-service
+      middlewares: [control-plane-admins, forwarded-headers]
+  middlewares:
+  # BEGIN CLUSTER ADMIN ACCESS
+    control-plane-admins:
+      ipAllowList:
+        sourceRange:
+        - 100.100.69.69/32
+        - fd7a:115c:a1e0::ba34:9231/128
+        - 100.83.126.48/32
+        - fd7a:115c:a1e0::5f36:7e30/128
+        - 100.124.125.65/32
+        - fd7a:115c:a1e0::8b37:7d41/128
+  # END CLUSTER ADMIN ACCESS
+    registry-cors:
+      headers:
+        accessControlAllowOriginList:
+          - "*"
+        accessControlAllowMethods:
+          - GET
+          - HEAD
+          - OPTIONS
+          - PUT
+          - POST
+          - PATCH
+          - DELETE
+        accessControlAllowHeaders:
+          - Authorization
+          - Accept
+          - Cache-Control
+          - Content-Type
+          - Origin
+          - Range
+        accessControlExposeHeaders:
+          - Docker-Content-Digest
+          - Content-Length
+        accessControlAllowCredentials: true
+
+    forwarded-headers:
+      headers:
+        customRequestHeaders:
+          X-Forwarded-Proto: "https"
+          X-Forwarded-Host:  "{host}"     # Traefik substitutes the incoming Host
+          X-Forwarded-Port:  "443"
+
+  services:
+    nomad-service:
+      loadBalancer:
+        servers:
+          # Ampere is the sole server; no stale/client forwarding backends.
+          - url: "http://100.100.1.52:4646"
+        passHostHeader: false
+        sticky:
+          cookie:
+            name: nomad_sticky
+            secure: true
+            httpOnly: true
+            sameSite: none
+    consul-service:
+      loadBalancer:
+        servers:
+          - url: "http://100.100.1.52:8500"
+        passHostHeader: false
+        sticky:
+          cookie:
+            name: consul_sticky
+            secure: true
+            httpOnly: true
+            sameSite: none

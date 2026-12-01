@@ -1,0 +1,21 @@
+---
+- name: Install and configure Tailscale
+  hosts: raspberry
+  roles:
+    - role: artis3n.tailscale
+      become: True
+      vars:
+        state: present
+        tailscale_authkey: "{{ tailscale_auth_token }}"
+        tailscale_args: "--ssh --hostname={{ inventory_hostname }}"
+    - role: set_tailscale_ip
+      become: False
+      vars:
+        tailscale_api_key: "{{ tailscale_api_token }}"
+  tasks:
+    - name: Apply the declared stable Tailscale package version
+      become: true
+      apt:
+        name: "tailscale={{ tailscale_version }}"
+        state: present
+      when: ansible_os_family == 'Debian' and tailscale_version is defined

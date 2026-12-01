@@ -1,0 +1,45 @@
+/* Recovered 2026-11-04 from services-v7 after the v8 source was pruned by mistake. */
+.widget-type-bookmarks .dynamic-columns {
+  gap: 2rem;
+}
+
+.widget-type-bookmarks .bookmarks-group {
+  padding: 1.25rem;
+}
+
+.widget-type-bookmarks .bookmarks-group-title {
+  margin-bottom: 0.8rem;
+  font-size: 1.45rem;
+  font-weight: 700;
+}
+
+.widget-type-bookmarks .bookmarks-group li + li {
+  margin-top: 0.45rem;
+}
+
+.widget-type-bookmarks .bookmarks-group li > .flex {
+  padding: 0.55rem 0.75rem;
+  margin-inline: -0.75rem;
+  border-radius: var(--border-radius);
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.widget-type-bookmarks .bookmarks-group li > .flex:hover {
+  background-color: var(--color-widget-background-highlight);
+}
+
+.widget-type-bookmarks .bookmarks-icon {
+  width: 36px;
+  height: 36px;
+}
+
+.widget-type-bookmarks .bookmarks-link {
+  font-size: 1.3rem;
+  line-height: 1.2;
+}
+
+.widget-type-custom-api .cluster-row {
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--color-widget-background-highlight);
+}

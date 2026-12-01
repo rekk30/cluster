@@ -1,0 +1,11 @@
+[user]
+	name = rekk30
+	email = 7002353+rekk30@users.noreply.github.com
+	signingkey = /home/obsidian/.ssh/id_ed25519
+[commit]
+	gpgsign = true
+[gpg]
+	format = ssh
+[safe]
+	directory = /home/rekk/vaults
+	directory = /srv/cluster/obsidian/vaults/Main

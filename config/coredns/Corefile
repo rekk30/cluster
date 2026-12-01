@@ -1,0 +1,23 @@
+private.2kb.zip:53 {
+    bind tailscale0
+    errors
+    prometheus :9153
+    file /etc/coredns/private.2kb.zip.db
+    reload
+}
+
+consul:53 {
+    bind tailscale0
+    errors
+    forward . 127.0.0.1:8600
+    cache 30
+    reload
+}
+
+.:53 {
+    bind tailscale0
+    errors
+    forward . 1.1.1.1 9.9.9.9
+    cache 30
+    reload
+}

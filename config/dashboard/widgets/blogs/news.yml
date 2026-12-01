@@ -1,0 +1,51 @@
+- type: hacker-news
+  title: Hacker News
+  limit: 20
+  collapse-after: -1
+  cache: 2h
+- type: lobsters
+  title: Lobsters
+  limit: 20
+  collapse-after: -1
+  cache: 2h
+- type: rss
+  title: Selfh.st
+  limit: 20
+  collapse-after: -1
+  cache: 2h
+  feeds:
+    - url: https://selfh.st/rss/
+      title: selfh.st
+      limit: 10
+- type: rss
+  title: Habr
+  limit: 20
+  collapse-after: -1
+  cache: 2h
+  feeds:
+    - url: https://habr.com/ru/rss/articles/rated0/?fl=ru
+      title: habr.com
+      limit: 10
+- type: reddit
+  subreddit: selfhosted
+  show-thumbnails: true
+  collapse-after: -1
+- type: custom-api
+  title: GitHub Trending
+  cache: 5m
+  url: http://100.100.1.51:8091/trending
+  template: |
+    <ul class="list list-gap-14 list-with-separator collapsible-container" data-collapse-after="-1">
+    {{ range .JSON.Array "items" }}
+      <li>
+        <a class="title size-title-dynamic color-primary-if-not-visited" href="{{ .String "url" }}" target="_blank" rel="noreferrer">{{ .String "name" }}</a>
+        <p class="margin-top-3 color-subdue text-compact">{{ .String "description" }}</p>
+        <ul class="list-horizontal-text flex-nowrap margin-top-5">
+          <li>{{ .String "language" }}</li>
+          <li>Stars {{ .String "stars" }}</li>
+          <li>Forks {{ .String "forks" }}</li>
+          <li>{{ .String "stars_today" }}</li>
+        </ul>
+      </li>
+    {{ end }}
+    </ul>

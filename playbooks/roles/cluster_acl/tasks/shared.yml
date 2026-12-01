@@ -1,0 +1,134 @@
+---
+- name: Configure shared ACL policies and consumer credentials
+  delegate_to: localhost
+  become: false
+  no_log: true
+  block:
+    - name: Read Consul policies
+      ansible.builtin.uri:
+        url: "{{ cluster_consul_api }}/v1/acl/policies"
+        headers:
+          X-Consul-Token: "{{ cluster_consul_admin }}"
+        return_content: true
+      register: _consul_policies
+
+    - name: Read existing Consul policy rules
+      ansible.builtin.uri:
+        url: "{{ cluster_consul_api }}/v1/acl/policy/{{ item.ID }}"
+        headers:
+          X-Consul-Token: "{{ cluster_consul_admin }}"
+        return_content: true
+      loop: "{{ _consul_policies.json | selectattr('Name', 'in', ['cluster-read', 'cluster-nomad-client', 'cluster-nomad-server']) | list }}"
+      register: _consul_policy_details
+
+    - name: Apply changed Consul policy definitions
+      ansible.builtin.uri:
+        url: "{{ cluster_consul_api }}/v1/acl/policy{{ '/' ~ existing.ID if existing else '' }}"
+        method: PUT
+        headers:
+          X-Consul-Token: "{{ cluster_consul_admin }}"
+        body_format: json
+        body:
+          Name: "cluster-{{ item }}"
+          Rules: "{{ lookup('file', cluster_policy_dir ~ '/consul-' ~ item ~ '.hcl') }}"
+        return_content: true
+      vars:
+        existing: "{{ (_consul_policy_details.results | default([]) | map(attribute='json') | selectattr('Name', 'equalto', 'cluster-' ~ item) | list | first) | default({}) }}"
+      loop: [read, nomad-client, nomad-server]
+      when: not existing or existing.Rules | trim != lookup('file', cluster_policy_dir ~ '/consul-' ~ item ~ '.hcl') | trim
+      changed_when: true
+
+    - name: Read Nomad policy definitions
+      ansible.builtin.uri:
+        url: "{{ cluster_nomad_api }}/v1/acl/policy/{{ item }}"
+        headers:
+          X-Nomad-Token: "{{ cluster_nomad_admin }}"
+        status_code: [200, 404]
+        return_content: true
+      loop: [cluster-observer, obsidian-sync]
+      register: _nomad_policies
+
+    - name: Apply changed Nomad policies
+      ansible.builtin.uri:
+        url: "{{ cluster_nomad_api }}/v1/acl/policy/{{ item.name }}"
+        method: PUT
+        headers:
+          X-Nomad-Token: "{{ cluster_nomad_admin }}"
+        body_format: json
+        body: "{{ {'Name': item.name, 'Rules': lookup('file', cluster_policy_dir ~ '/' ~ item.file)} | combine({'JobACL': item.job_acl} if item.job_acl is defined else {}) }}"
+      vars:
+        existing: "{{ _nomad_policies.results | selectattr('item', 'equalto', item.name) | first }}"
+      loop:
+        - name: cluster-observer
+          file: nomad-observer.hcl
+        - name: obsidian-sync
+          file: nomad-obsidian-sync.hcl
+          job_acl: {Namespace: default, JobID: obsidian-mcp, Group: obsidian, Task: sync}
+      when: existing.status == 404 or existing.json.Rules | trim != lookup('file', cluster_policy_dir ~ '/' ~ item.file) | trim or existing.json.JobACL | default(None) != item.job_acl | default(None)
+      changed_when: true
+
+    - name: Provision one Consul catalog reader for DNS, Traefik, and Alloy
+      ansible.builtin.include_tasks: consul-token.yml
+      vars:
+        acl_token_description: Cluster catalog reader
+        acl_token_spec:
+          Policies: [{Name: cluster-read}]
+
+    - name: Retain the reader credential in play memory
+      ansible.builtin.set_fact:
+        cluster_consul_reader_token: "{{ cluster_consul_token }}"
+      delegate_facts: true
+
+    - name: List Nomad tokens
+      ansible.builtin.uri:
+        url: "{{ cluster_nomad_api }}/v1/acl/tokens"
+        headers:
+          X-Nomad-Token: "{{ cluster_nomad_admin }}"
+        return_content: true
+      register: _nomad_tokens
+
+    - name: Select the managed Nomad observer
+      ansible.builtin.set_fact:
+        _nomad_observers: "{{ _nomad_tokens.json | selectattr('Name', 'equalto', 'Cluster observer') | list }}"
+
+    - name: Reject ambiguous Nomad observer tokens
+      ansible.builtin.assert:
+        that: _nomad_observers | length <= 1
+
+    - name: Create a missing Nomad observer
+      ansible.builtin.uri:
+        url: "{{ cluster_nomad_api }}/v1/acl/token"
+        method: POST
+        headers:
+          X-Nomad-Token: "{{ cluster_nomad_admin }}"
+        body_format: json
+        body:
+          Name: Cluster observer
+          Type: client
+          Policies: [cluster-observer]
+          Global: true
+        return_content: true
+      when: _nomad_observers | length == 0
+      register: _nomad_observer_created
+      changed_when: true
+
+    - name: Read an existing Nomad observer secret
+      ansible.builtin.uri:
+        url: "{{ cluster_nomad_api }}/v1/acl/token/{{ _nomad_observers[0].AccessorID }}"
+        headers:
+          X-Nomad-Token: "{{ cluster_nomad_admin }}"
+        return_content: true
+      when: _nomad_observers | length == 1
+      register: _nomad_observer_existing
+
+    - name: Check observer permissions and retain credential in memory
+      ansible.builtin.set_fact:
+        cluster_nomad_observer_token: "{{ (_nomad_observer_created.json if _nomad_observers | length == 0 else _nomad_observer_existing.json).SecretID }}"
+      delegate_facts: true
+
+    - name: Verify existing observer permissions
+      ansible.builtin.assert:
+        that:
+          - _nomad_observer_existing.json.Type == 'client'
+          - _nomad_observer_existing.json.Policies == ['cluster-observer']
+      when: _nomad_observers | length == 1

@@ -1,0 +1,59 @@
+use_default_settings: true
+
+general:
+  debug: false
+  instance_name: "rekk-search"
+  open_metrics: {{ with nomadVar "nomad/jobs/searxng" }}{{ .metrics_password | toJSON }}{{ end }}
+
+search:
+  safe_search: 0
+  autocomplete: ""
+  formats:
+    - html
+    - json
+
+server:
+  port: 8080
+  bind_address: "0.0.0.0"
+  secret_key: {{ with nomadVar "nomad/jobs/searxng" }}{{ .secret_key | toJSON }}{{ end }}
+  base_url: "https://searxng.private.2kb.zip/"
+  limiter: false
+  image_proxy: true
+
+redis:
+  url: redis://100.100.1.52:6379/1
+
+outgoing:
+  request_timeout: 5.0
+  max_request_timeout: 15.0
+  pool_connections: 100
+  pool_maxsize: 20
+
+ui:
+  static_use_hash: true
+
+engines:
+  - name: exaapi
+    engine: exaapi
+    shortcut: exa
+    api_key: {{ with nomadVar "nomad/jobs/searxng" }}{{ .exa_api_key | toJSON }}{{ end }}
+    results_per_page: 10
+    search_type: auto
+    content_mode: highlights
+    inactive: false
+
+  # Scraped providers block our automated egress. Keep only less aggressive sources.
+  - name: brave
+    disabled: true
+  - name: duckduckgo
+    disabled: true
+  - name: google cse
+    disabled: false
+  - name: startpage
+    disabled: true
+  - name: bing
+    disabled: false
+  - name: mojeek
+    disabled: false
+  - name: wikipedia
+    display_type: ["list"]

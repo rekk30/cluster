@@ -1,0 +1,36 @@
+#SPDX-License-Identifier: MIT-0
+---
+# Nomad
+nomad_datacenter: "dc1"
+nomad_data_dir: "/var/lib/cluster/nomad"
+nomad_config_dir: "/etc/cluster/nomad"
+nomad_acl_enabled: false
+consul_acl_enabled: false
+nomad_version: "" # Inventory pins the desired distribution package version.
+# Only controller admin tokens are stored locally; service tokens come from APIs.
+cluster_credentials_dir: "{{ lookup('env', 'HOME') }}/.config/cluster"
+
+# Consul
+consul_version: "" # pin version or leave empty for latest
+consul_datacenter: "{{ nomad_datacenter }}"
+consul_data_dir: "/var/lib/cluster/consul"
+consul_config_dir: "/etc/cluster/consul"
+
+# HashiCorp does not publish apt repositories for every Ubuntu release.
+# Override this per-host if HashiCorp adds support for the native codename.
+hashicorp_apt_release_map:
+  resolute: noble
+hashicorp_apt_release: "{{ hashicorp_apt_release_map.get(ansible_distribution_release | lower, ansible_distribution_release | lower) }}"
+# Verified official repository key fingerprint D55C0D1AC78A8D8126CB631CFC9CA96ACA026560.
+hashicorp_apt_key_sha256: "1df7d66b79352bab45388511079f74987568672a8ed6395053a050b61f6c5430"
+
+# apt.systemd.daily can hold apt locks for minutes, and occasionally gets stuck.
+# Stop these units during package work; restore previously active timers even
+# after failure. Completed upgrade services are never blindly restarted.
+nomad_apt_lock_timeout: 1800
+nomad_stop_apt_daily_units: true
+nomad_apt_daily_units:
+  - apt-daily.timer
+  - apt-daily-upgrade.timer
+  - apt-daily.service
+  - apt-daily-upgrade.service

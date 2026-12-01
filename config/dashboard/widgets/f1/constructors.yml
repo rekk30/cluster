@@ -1,0 +1,13 @@
+- type: custom-api
+  title: Constructors
+  cache: 5m
+  url: https://f1.private.2kb.zip/f1/constructors_standings/
+  template: |
+    <ul class="list collapsible-container" data-collapse-after="5">
+    {{ range $i, $v := .JSON.Array "constructors" }}
+      <li class="flex items-center {{ if eq $i 0 }}color-primary{{ else if eq $i 1 }}color-highlight{{ end }}">
+        <span class="grow min-width-0">{{ .String "position" }}. {{ .String "team" }}</span>
+        <span class="shrink-0">{{ .String "points" }}</span>
+      </li>
+    {{ end }}
+    </ul>

@@ -1,0 +1,28 @@
+[extend]
+useDefault = true
+
+# Public checksums and frozen plan keys trip the generic-api-key heuristic.
+# Encrypted SOPS payloads stay in scope; anything else still reports.
+[allowlist]
+description = "public SHA-256 hashes and frozen plan keys"
+regexTarget = "line"
+regexes = [
+    '''hashicorp_apt_key_sha256: "[0-9a-f]{64}"''',
+    '''Frozen request-plan key: `[0-9a-f]{64}`''',
+]
+
+# Privacy guard: gitleaks only catches secrets by default. This rule also
+# catches personal addresses accidentally pasted into docs or config.
+[[rules]]
+id = "personal-email"
+description = "Personal email address"
+regex = '''[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'''
+    [rules.allowlist]
+    regexTarget = "match"
+    regexes = [
+        '''@2kb\.zip$''',
+        '''@example\.(com|org|test|invalid)$''',
+        '''@users\.noreply\.github\.com$''',
+        '''^git@github\.com$''',
+        '''@[A-Za-z0-9.-]+\.service$''',
+    ]

@@ -1,0 +1,50 @@
+http:
+  routers:
+    # Penpot frontend (service is Nomad-native; Consul ACL token derivation is failing cluster-wide).
+    penpot-http:
+      rule: "Host(`penpot.2kb.zip`)"
+      entryPoints:
+        - websecure
+      priority: 100
+      service: penpot-http
+      tls: {}
+    # Penpot MCP stays tailnet-only: the protocol carries userToken in the
+    # query string, which must not reach public access logs.
+    penpot-mcp-stream:
+      rule: "Host(`penpot-mcp.private.2kb.zip`) && Path(`/mcp/stream`)"
+      entryPoints:
+        - websecure-private
+      priority: 200
+      service: penpot-mcp-http
+      middlewares:
+        - penpot-mcp-stream-path
+      tls: {}
+    # Plugin <-> server WebSocket; browser must be on the tailnet.
+    penpot-mcp-ws:
+      rule: "Host(`penpot-mcp.private.2kb.zip`) && Path(`/mcp/ws`)"
+      entryPoints:
+        - websecure-private
+      priority: 200
+      service: penpot-mcp-ws
+      tls: {}
+
+  middlewares:
+    # The Penpot frontend advertises <public-uri>/mcp/stream; the server serves /mcp.
+    penpot-mcp-stream-path:
+      replacePathRegex:
+        regex: "^/mcp/stream$"
+        replacement: "/mcp"
+
+  services:
+    penpot-http:
+      loadBalancer:
+        servers:
+          - url: "http://100.96.114.116:8083"
+    penpot-mcp-http:
+      loadBalancer:
+        servers:
+          - url: "http://100.96.114.116:4401"
+    penpot-mcp-ws:
+      loadBalancer:
+        servers:
+          - url: "http://100.96.114.116:4402"

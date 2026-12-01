@@ -1,0 +1,65 @@
+http:
+  routers:
+    metamcp-search:
+      rule: "Host(`mcp.2kb.zip`) && Path(`/search`)"
+      entryPoints:
+        - websecure
+      priority: 100
+      service: metamcp-service
+      middlewares:
+        - metamcp-search-path
+      tls: {}
+    metamcp-obsidian:
+      rule: "Host(`mcp.2kb.zip`) && Path(`/obsidian`)"
+      entryPoints:
+        - websecure
+      priority: 100
+      service: metamcp-service
+      middlewares:
+        - metamcp-obsidian-path
+      tls: {}
+    metamcp-oauth:
+      rule: "Host(`mcp.2kb.zip`) && (PathPrefix(`/oauth/`) || Path(`/.well-known/oauth-authorization-server`) || Path(`/.well-known/oauth-protected-resource`))"
+      entryPoints:
+        - websecure
+      priority: 100
+      service: metamcp-service
+      tls: {}
+    metamcp-obsidian-oauth-metadata:
+      rule: "Host(`mcp.2kb.zip`) && (Path(`/.well-known/oauth-authorization-server/obsidian`) || Path(`/.well-known/oauth-protected-resource/obsidian`))"
+      entryPoints:
+        - websecure
+      priority: 101
+      service: metamcp-service
+      middlewares:
+        - metamcp-obsidian-oauth-metadata-path
+      tls: {}
+    metamcp-ui:
+      rule: "Host(`mcp.2kb.zip`)"
+      entryPoints:
+        - websecure
+      priority: 1
+      service: metamcp-service
+      middlewares:
+        - tinyauth@consulcatalog
+      tls: {}
+  middlewares:
+    metamcp-search-path:
+      replacePathRegex:
+        regex: "^/search$"
+        replacement: "/metamcp/search/mcp"
+    metamcp-obsidian-path:
+      replacePathRegex:
+        regex: "^/obsidian$"
+        replacement: "/metamcp/obsidian/mcp"
+    metamcp-obsidian-oauth-metadata-path:
+      replacePathRegex:
+        regex: "^/.well-known/(oauth-authorization-server|oauth-protected-resource)/obsidian$"
+        replacement: "/.well-known/$1"
+
+  services:
+    metamcp-service:
+      loadBalancer:
+        servers:
+          - url: "http://100.100.1.52:12008"
+        passHostHeader: true

@@ -1,0 +1,131 @@
+datacenter = "{{ nomad_datacenter }}"
+data_dir   = "{{ nomad_data_dir }}"
+
+bind_addr = "{{ tailscale_ip }}"
+
+{% set ns = namespace(nomad_servers=[]) %}
+{% for host in groups['raspberry'] %}
+{% if hostvars[host].nomad_roles is defined and 'server' in hostvars[host].nomad_roles and hostvars[host].tailscale_ip is defined %}
+{% set ns.nomad_servers = ns.nomad_servers + [host] %}
+{% endif %}
+{% endfor %}
+
+{% if 'server' in nomad_roles %}
+server {
+  enabled          = true
+  bootstrap_expect = {{ ns.nomad_servers | length }}
+  data_dir = "{{ nomad_data_dir }}/server"
+  server_join {
+    retry_join = [
+{% for host in ns.nomad_servers %}
+      "{{ hostvars[host].tailscale_ip }}"{% if not loop.last %},
+{% endif %}
+{% endfor %}
+    ]
+    retry_max      = 3
+    retry_interval = "15s"
+  }
+}
+{% else %}
+server {
+  enabled = false
+}
+{% endif %}
+
+{% if 'client' in nomad_roles %}
+client {
+  enabled = true
+  reserved {
+    cpu    = {{ nomad_reserved_cpu | default(1000) }}
+    memory = {{ nomad_reserved_memory | default(2048) }}
+  }
+  network_interface = "tailscale0"
+  network_speed = 1000
+  preferred_address_family = "ipv4"
+  host_network "tailscale" {
+    interface = "tailscale0"
+    cidr      = "100.64.0.0/10"
+  }
+  options = {
+    "fingerprint.network.disallow_link_local" = "true"
+  }
+  servers = [
+{% for host in ns.nomad_servers %}
+    "{{ hostvars[host].tailscale_ip }}"{% if not loop.last %},
+{% endif %}
+{% endfor %}
+  ]
+  meta {
+{% for key, value in tags.items() %}
+{% if value is iterable and value is not string %}
+    {{ key }} = "{{ value | join(',') }}"
+{% else %}
+    {{ key }} = "{{ value }}"
+{% endif %}
+{% endfor %}
+  }
+{% if nomad_volumes is defined %}
+{% for volume_name, volume in nomad_volumes.items() %}
+  host_volume "{{ volume_name }}" {
+    path      = "{{ volume.path }}"
+    read_only = {{ volume.read_only | string | lower }}
+  }
+{% endfor %}
+{% endif %}
+}
+{% else %}
+client {
+  enabled = false
+}
+{% endif %}
+
+consul {
+  address = "{{ tailscale_ip }}:8500"
+{% if consul_acl_enabled %}
+  service_identity {
+    aud = ["consul.io"]
+    ttl = "1h"
+  }
+  task_identity {
+    aud = ["consul.io"]
+    ttl = "1h"
+  }
+{% endif %}
+}
+
+acl {
+  enabled = {{ nomad_acl_enabled | string | lower }}
+}
+
+advertise {
+  http = "{{ tailscale_ip }}:4646"
+  rpc  = "{{ tailscale_ip }}:4647"
+  serf = "{{ tailscale_ip }}:4648"
+}
+
+telemetry {
+  prometheus_metrics         = true
+  publish_node_metrics       = true
+  publish_allocation_metrics = true
+  collection_interval        = "15s"
+}
+
+ui {
+  enabled = true
+}
+
+plugin "docker" {
+  config {
+    allow_privileged = true
+    allow_caps       = ["NET_ADMIN", "MKNOD", "SETGID", "SETUID", "CHOWN", "DAC_OVERRIDE", "FOWNER", "NET_BIND_SERVICE"]
+    volumes {
+      enabled = true
+    }
+  }
+}
+
+plugin "raw_exec" {
+  config {
+    enabled = true
+  }
+}

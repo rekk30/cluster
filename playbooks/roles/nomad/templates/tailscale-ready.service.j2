@@ -1,0 +1,10 @@
+[Unit]
+Description=Wait for configured Tailscale address
+Wants=tailscaled.service
+After=tailscaled.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=infinity
+ExecStart=/bin/sh -c 'until /usr/sbin/ip -4 addr show dev tailscale0 | /bin/grep -Fq "{{ tailscale_ip }}/"; do sleep 1; done'

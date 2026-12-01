@@ -1,0 +1,13 @@
+- type: custom-api
+  title: Drivers
+  cache: 5m
+  url: https://f1.private.2kb.zip/f1/drivers_standings/
+  template: |
+    <ul class="list collapsible-container" data-collapse-after="5">
+    {{ range $i, $v := .JSON.Array "drivers" }}
+      <li class="flex items-center {{ if eq $i 0 }}color-primary{{ else if eq $i 1 }}color-highlight{{ end }}">
+        <span class="grow min-width-0">{{ .String "position" }}. {{ .String "surname" }} <span class="size-h6">({{ .String "teamId" }})</span></span>
+        <span class="shrink-0">{{ .String "points" }}</span>
+      </li>
+    {{ end }}
+    </ul>

@@ -1,0 +1,62 @@
+---
+- name: Ensure agent systemd override directories exist
+  file:
+    path: "/etc/systemd/system/{{ item }}.service.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: [consul, nomad]
+
+- name: Configure agent startup paths and ordering
+  template:
+    src: "{{ item }}.service.override.conf.j2"
+    dest: "/etc/systemd/system/{{ item }}.service.d/override.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [consul, nomad]
+  notify:
+    - Reload systemd
+    - Restart Consul
+    - Restart Nomad
+
+- name: Deploy Nomad configuration file
+  template:
+    src: nomad.hcl.j2
+    dest: "{{ nomad_config_dir }}/nomad.hcl"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Nomad
+
+- name: Deploy Consul configuration file
+  template:
+    src: consul.hcl.j2
+    dest: "{{ consul_config_dir }}/consul.hcl"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Consul
+
+- name: Deploy private Consul agent and DNS tokens
+  template:
+    src: consul-acl-tokens.hcl.j2
+    dest: "{{ consul_config_dir }}/acl-tokens.hcl"
+    owner: consul
+    group: consul
+    mode: "0600"
+  when: consul_acl_enabled | bool
+  no_log: true
+  notify: Restart Consul
+
+- name: Deploy private Nomad Consul token
+  template:
+    src: nomad-acl-consul.hcl.j2
+    dest: "{{ nomad_config_dir }}/acl-consul.hcl"
+    owner: root
+    group: root
+    mode: "0600"
+  when: consul_acl_enabled | bool
+  no_log: true
+  notify: Restart Nomad

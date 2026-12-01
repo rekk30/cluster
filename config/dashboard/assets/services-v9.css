@@ -1,0 +1,111 @@
+@import url("/assets/services-v8.css");
+
+.widget-type-custom-api .cluster-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.widget-type-custom-api .cluster-card {
+  padding: 0.85rem;
+  line-height: 1.6;
+  background: var(--color-widget-background-highlight);
+  border-radius: var(--border-radius);
+}
+
+.widget-type-custom-api .cluster-card-title {
+  margin-bottom: 0.35rem;
+  color: var(--color-primary);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.widget-type-custom-api .cluster-gpu {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.85rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--color-widget-background-highlight);
+}
+
+/* Bookmarks: compact grid so the whole dashboard fits one screen. */
+.widget-type-bookmarks .dynamic-columns {
+  gap: 1rem;
+  align-items: start;
+}
+
+.widget-type-bookmarks .bookmarks-group {
+  padding: 0.5rem 0.7rem;
+}
+
+.widget-type-bookmarks .bookmarks-group-title {
+  padding-bottom: 0.2rem;
+  margin-bottom: 0.45rem;
+  color: var(--color-primary);
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-primary) 25%, transparent);
+}
+
+.widget-type-bookmarks .bookmarks-group li + li {
+  margin-top: 0.1rem;
+}
+
+.widget-type-bookmarks .bookmarks-group li > .flex {
+  gap: 0.55rem;
+  padding: 0.22rem 0.45rem;
+  margin-inline: -0.45rem;
+  border-radius: 8px;
+  transition: background-color 120ms ease, transform 120ms ease, box-shadow 120ms ease;
+}
+
+.widget-type-bookmarks .bookmarks-group li > .flex:hover {
+  background-color: color-mix(in srgb, var(--color-primary) 20%, transparent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--color-primary) 16%, transparent);
+  transform: translateX(2px);
+}
+
+.widget-type-bookmarks .bookmarks-icon {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  object-fit: contain;
+}
+
+.widget-type-bookmarks .bookmarks-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.widget-type-bookmarks .bookmarks-link {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+/* Density pass: strip theme row padding so 20+ links fit one screen. */
+.widget-type-bookmarks .bookmarks-group ul {
+  gap: 0;
+  margin: 0;
+}
+
+.widget-type-bookmarks .bookmarks-group li,
+.widget-type-bookmarks .bookmarks-group li > a {
+  min-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.widget-type-bookmarks .bookmarks-group li > .flex {
+  padding-top: 0.2rem;
+  padding-bottom: 0.2rem;
+}
+
+.widget-type-bookmarks .bookmarks-group + .bookmarks-group {
+  margin-top: 0;
+}

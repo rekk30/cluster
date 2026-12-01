@@ -1,0 +1,52 @@
+---
+# Reuse server-stored credentials by description. No controller-side secret files.
+- name: Find the managed Consul token
+  ansible.builtin.uri:
+    url: "{{ cluster_consul_api }}/v1/acl/tokens"
+    headers:
+      X-Consul-Token: "{{ cluster_consul_admin }}"
+    return_content: true
+  register: _consul_tokens
+
+- name: Select the matching token
+  ansible.builtin.set_fact:
+    _consul_matches: "{{ _consul_tokens.json | selectattr('Description', 'equalto', acl_token_description) | list }}"
+
+- name: Reject ambiguous token descriptions
+  ansible.builtin.assert:
+    that: _consul_matches | length <= 1
+    fail_msg: Duplicate managed token descriptions require manual review.
+
+- name: Create a missing Consul token
+  ansible.builtin.uri:
+    url: "{{ cluster_consul_api }}/v1/acl/token"
+    method: PUT
+    headers:
+      X-Consul-Token: "{{ cluster_consul_admin }}"
+    body_format: json
+    body: "{{ acl_token_spec | combine({'Description': acl_token_description}) }}"
+    return_content: true
+  when: _consul_matches | length == 0
+  register: _consul_created
+  changed_when: true
+
+- name: Read the existing Consul token secret
+  ansible.builtin.uri:
+    url: "{{ cluster_consul_api }}/v1/acl/token/{{ _consul_matches[0].AccessorID }}"
+    headers:
+      X-Consul-Token: "{{ cluster_consul_admin }}"
+    return_content: true
+  when: _consul_matches | length == 1
+  register: _consul_existing
+
+- name: Return the token to this play's memory
+  ansible.builtin.set_fact:
+    cluster_consul_token: "{{ (_consul_created.json if _consul_matches | length == 0 else _consul_existing.json).SecretID }}"
+
+- name: Verify the existing token has the intended policy and node identity
+  ansible.builtin.assert:
+    that:
+      - (_consul_existing.json.Policies | default([], true) | map(attribute='Name') | sort | list) == (acl_token_spec.Policies | default([]) | map(attribute='Name') | sort | list)
+      - (_consul_existing.json.NodeIdentities | default([], true)) == (acl_token_spec.NodeIdentities | default([]))
+    fail_msg: Managed token permissions differ from intended configuration; review before changing them.
+  when: _consul_matches | length == 1

@@ -1,0 +1,11 @@
+[Unit]
+Description=MacBook16,1 Server Performance Policy
+After=power-profiles-daemon.service systemd-modules-load.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/mbp16-performance
+RemainAfterExit=yes
+
+[Install]
+WantedBy=graphical.target

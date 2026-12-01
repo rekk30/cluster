@@ -1,0 +1,79 @@
+- type: rss
+  title: Blogs
+  limit: 40
+  collapse-after: -1
+  preserve-order: false
+  cache: 2h
+  feeds:
+    - url: https://tailscale.com/blog/index.xml
+      title: Tailscale
+    - url: https://dave.cheney.net/feed/
+      title: Dave Cheney
+    - url: https://benhoyt.com/writings/rss.xml
+      title: Ben Hoyt
+    - url: https://nghiant3223.github.io/feed.xml
+      title: Melatoni
+    - url: https://harrisoncramer.me/rss.xml
+      title: Harrison Cramer
+    - url: https://netflixtechblog.com/feed
+      title: Netflix Tech Blog
+    - url: https://github.blog/engineering.atom
+      title: GitHub Engineering
+    - url: https://www.figma.com/blog/feed/atom.xml
+      title: Figma
+    - url: https://linuxblog.io/rss/
+      title: Linux blog
+    - url: https://owen.cafe/posts/index.xml
+      title: Owen
+    - url: https://terminaltrove.com/totw.xml
+      title: Terminal Trove Tool of the Week
+    - url: https://terminaltrove.com/blog.xml
+      title: Terminal Trove
+    - url: https://www.0xkato.xyz/feed.xml
+      title: 0xkato
+    - url: https://lukefleed.xyz/rss.xml
+      title: Luca Lombardo
+    - url: https://betterexplained.com/feed/
+      title: Better Explained
+    - url: https://thegeeko.me/rss.xml
+      title: Abdelhadi
+    - url: https://eieio.games/feed.xml
+      title: Eieio Games
+    - url: https://antonz.org/index.xml
+      title: Anton Zhiyanov
+    - url: https://steipete.me/rss.xml
+      title: Peter Steinberger
+    - url: https://ohadravid.github.io/index.xml
+      title: Tea and Bits
+    - url: https://karpathy.github.io/feed.xml
+      title: Andrej Karpathy
+    - url: https://growingswe.com/feed.xml
+      title: Growing SWE
+    - url: https://maderix.substack.com/feed
+      title: Maderix Substack
+    - url: https://turbopuffer.com/blog/rss.xml
+      title: Turbopuffer
+    - url: https://lemire.me/blog/feed/
+      title: Daniel Lemire
+    - url: https://mcyoung.xyz/feed.xml
+      title: Miguel Young de la Sota
+    - url: https://mropert.github.io/feed.xml
+      title: Mathieu Ropert
+    - url: https://nrposner.com/rss/
+      title: nrposner
+    - url: https://eclecticlight.co/feed/
+      title: The Eclectic Light Company
+    - url: https://proton.me/blog/feed
+      title: Proton blog
+    - url: https://openai.com/news/rss.xml
+      title: OpenAI blog
+    - url: https://obsidian.md/feed.xml
+      title: Obsidian blog
+    - url: https://www.any-feeds.com/api/feeds/custom/cmkoaiogm0000lf04qmtirq2g/rss.xml
+      title: Cursor blog
+    - url: https://www.marktechpost.com/feed/
+      title: MarkTech Post
+    - url: https://michael.stapelberg.ch/feed.xml
+      title: Michael Stapelberg
+    - url: https://divagr.com/rss.xml
+      title: Divyansh Agrawal

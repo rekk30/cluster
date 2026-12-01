@@ -1,0 +1,103 @@
+- type: bookmarks
+  title: Services
+  groups:
+    - title: Infrastructure
+      hide-arrow: true
+      same-tab: true
+      links:
+        - title: Nomad
+          url: https://nomad.private.2kb.zip
+          icon: /assets/nomad.svg
+        - title: Consul
+          url: https://consul.private.2kb.zip
+          icon: /assets/consul.svg
+        - title: Traefik
+          url: https://traefik.private.2kb.zip
+          icon: /assets/traefik.svg
+        - title: RustFS
+          url: https://rustfs-console.private.2kb.zip
+          icon: /assets/rustfs.svg
+        - title: Registry
+          url: https://registry.private.2kb.zip
+          icon: /assets/docker.svg
+    - title: Auth
+      hide-arrow: true
+      same-tab: true
+      links:
+        - title: Pocket ID
+          url: https://id.2kb.zip
+          icon: /assets/pocket-id.svg
+        - title: Tinyauth
+          url: https://auth.2kb.zip
+          icon: /assets/tinyauth.svg
+    - title: Observability
+      hide-arrow: true
+      same-tab: true
+      links:
+        - title: Grafana
+          url: https://grafana.private.2kb.zip
+          icon: /assets/grafana.svg
+        - title: Mimir
+          url: https://mimir.private.2kb.zip
+          icon: /assets/grafana-mimir.svg
+        - title: Loki
+          url: https://loki.private.2kb.zip
+          icon: /assets/loki.svg
+    - title: AI
+      hide-arrow: true
+      same-tab: true
+      links:
+        - title: LiteLLM
+          url: https://litellm.private.2kb.zip
+          icon: /assets/litellm.svg
+        - title: OpenWebUI
+          url: https://open-webui.private.2kb.zip
+          icon: /assets/open-webui.svg
+        - title: MCP
+          url: https://mcp.2kb.zip
+          icon: /assets/metamcp.png
+        - title: Tutor
+          url: https://tutor.private.2kb.zip
+          icon: /assets/deep-tutor.png
+        - title: Rick TTS
+          url: https://rick-tts.bot.2kb.zip
+          icon: /assets/telegram.svg
+        - title: Notebooks
+          url: https://notebook.private.2kb.zip
+          icon: /assets/marimo.svg
+    - title: Design
+      hide-arrow: true
+      same-tab: true
+      links:
+        - title: Penpot
+          url: https://penpot.2kb.zip
+          icon: /assets/penpot.svg
+    - title: Data and Tools
+      hide-arrow: true
+      same-tab: true
+      links:
+        - title: RabbitMQ
+          url: https://rabbitmq.private.2kb.zip
+          icon: /assets/rabbitmq.svg
+        - title: DBX
+          url: https://dbx.2kb.zip
+          icon: /assets/dbx.png
+        - title: ChartDB
+          url: https://chartdb.2kb.zip
+          icon: /assets/chartdb.png
+        - title: SearXNG
+          url: https://searxng.private.2kb.zip
+          icon: /assets/searxng.svg
+    - title: Media and Files
+      hide-arrow: true
+      same-tab: true
+      links:
+        - title: Plex
+          url: https://plex.private.2kb.zip
+          icon: /assets/plex.svg
+        - title: qBittorrent
+          url: https://torrent.private.2kb.zip
+          icon: /assets/qbittorrent.svg
+        - title: Downloads
+          url: https://downloads.private.2kb.zip
+          icon: /assets/file-explorer.svg

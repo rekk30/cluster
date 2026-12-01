@@ -1,0 +1,42 @@
+#!/bin/sh
+# Local guard against committing secrets or personal identifiers.
+# Install once per clone: git config core.hooksPath .githooks
+set -eu
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+gitleaks git --staged --config .gitleaks.toml --redact
+
+# Terms live in local .git/config, never in the public tree.
+if git config --local --get-all privacy.forbidden >/dev/null 2>&1; then
+  staged=$(git diff --cached --no-ext-diff -U0)
+  while IFS= read -r term; do
+    [ -n "$term" ] || continue
+    if printf '%s\n' "$staged" | grep -Fq -- "$term"; then
+      echo "pre-commit: staged change contains a local privacy term" >&2
+      exit 1
+    fi
+  done <<EOF
+$(git config --local --get-all privacy.forbidden)
+EOF
+fi
+
+# The tracked SOPS source must stay encrypted even if edited in place.
+if git diff --cached --name-only | grep -qx 'secrets/cluster.env'; then
+  if ! git show :secrets/cluster.env | grep -q 'ENC\['; then
+    echo "pre-commit: secrets/cluster.env is not encrypted" >&2
+    exit 1
+  fi
+  if git show :secrets/cluster.env | grep -E '^[A-Z0-9_]+=' | grep -vq 'ENC\['; then
+    echo "pre-commit: secrets/cluster.env contains plaintext values" >&2
+    exit 1
+  fi
+fi
+
+# Images and other binaries need a human look; gitleaks cannot read pixels.
+staged_images=$(git diff --cached --name-only | grep -Ei '\.(png|jpe?g|gif|webp|ico|pdf)$' || true)
+if [ -n "$staged_images" ]; then
+  echo "pre-commit: review staged binary assets for personal data:" >&2
+  printf '%s\n' "$staged_images" >&2
+fi

@@ -1,0 +1,22 @@
+- name: Install and configure Nomad and CNI
+  hosts: raspberry
+  become: true
+  pre_tasks:
+    - name: Provision shared ACL credentials on the controller
+      include_role:
+        name: cluster_acl
+        tasks_from: shared
+        public: true
+      run_once: true
+      when: consul_acl_enabled | default(false) | bool
+
+    - name: Provision per-node ACL credentials on the controller
+      include_role:
+        name: cluster_acl
+        tasks_from: node
+        public: true
+      when: consul_acl_enabled | default(false) | bool
+  roles:
+    - nomad
+    - role: cni
+      tags: [cni]

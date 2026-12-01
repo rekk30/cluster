@@ -1,0 +1,32 @@
+# Strata's durable conversation cache (disk_cache_* from scripts/strata-observer.py).
+#
+# Mimir's ruler reads its groups from ruler_storage (S3, bucket mimir-ruler), so this file is the
+# source of truth and is applied through the ruler API:
+#   curl -X POST --data-binary @<(python3 -c "import yaml,sys;print(yaml.safe_dump(yaml.safe_load(open('config/observability/mimir/rules/strata.yaml'))['groups'][0]))") \
+#        -H 'Content-Type: application/yaml' http://<mimir>:9009/prometheus/config/v1/rules/strata
+# A firing rule is visible in Mimir's and Grafana's alert views; no Alertmanager receiver is configured,
+# so nothing is delivered until one is added to config/observability/mimir/mimir.yml.
+groups:
+  - name: strata-disk-cache
+    rules:
+      - alert: StrataDiskCacheSkipped
+        expr: increase(strata_disk_cache_skipped_total[15m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: Strata gave up on its disk conversation cache
+          description: >-
+            A save, lookup or restore was skipped. The turn re-reads its prompt instead of resuming:
+            the answer is unaffected, but that turn is slow. Check the engine log for
+            "disk cache: skipped" and the cgroup's RAM headroom.
+
+      - alert: StrataDiskCacheOverQuota
+        expr: strata_disk_cache_bytes / strata_disk_cache_quota_bytes > 0.95
+        for: 30m
+        labels:
+          severity: info
+        annotations:
+          summary: Strata's disk conversation cache is nearly full
+          description: >-
+            Old conversations are being evicted, so their next turn re-reads its prompt. Expected only
+            while a large conversation still holds many superseded turn boundaries.

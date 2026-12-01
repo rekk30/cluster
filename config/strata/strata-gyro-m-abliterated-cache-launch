@@ -1,0 +1,5 @@
+#!/bin/sh
+# Stable M wrapper; config.env must expose the same ELF to frontend capability probes.
+set -eu
+export STRATA_CACHE_ENGINE=/home/rekk/projects/local-llm/Strata/engine/strata-gyro-m-abliterated-cache
+exec /usr/bin/python3 /home/rekk/projects/local-llm/Strata/engine/gyro-m-cache/strata_cache_launch.py "$@"

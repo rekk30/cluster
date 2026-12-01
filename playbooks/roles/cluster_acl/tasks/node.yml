@@ -1,0 +1,30 @@
+---
+- name: Retrieve or provision this node's Consul credentials
+  delegate_to: localhost
+  become: false
+  no_log: true
+  block:
+    - name: Provision node-specific Consul agent identity
+      ansible.builtin.include_tasks: consul-token.yml
+      vars:
+        acl_token_description: "Consul agent {{ inventory_hostname }}"
+        acl_token_spec:
+          NodeIdentities:
+            - NodeName: "{{ consul_node_name | default(ansible_hostname) }}"
+              Datacenter: "{{ consul_datacenter | default('dc1') }}"
+
+    - name: Retain the agent credential in play memory
+      ansible.builtin.set_fact:
+        consul_agent_token: "{{ cluster_consul_token }}"
+
+    - name: Provision this Nomad agent's Consul token
+      ansible.builtin.include_tasks: consul-token.yml
+      vars:
+        acl_token_description: "Nomad agent {{ inventory_hostname }}"
+        acl_token_spec:
+          Policies:
+            - Name: "{{ 'cluster-nomad-server' if 'server' in nomad_roles else 'cluster-nomad-client' }}"
+
+    - name: Retain the Nomad Consul credential in play memory
+      ansible.builtin.set_fact:
+        nomad_consul_token: "{{ cluster_consul_token }}"

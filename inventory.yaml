@@ -1,0 +1,248 @@
+raspberry:
+  hosts:
+    rekkserver:
+      nomad_reserved_cpu: 4000
+      nomad_reserved_memory: 8192
+      ansible_host: 100.100.2.2
+      tailscale_ip: 100.100.2.2
+      nomad_roles:
+        - client
+      consul_roles:
+        - client
+      nomad_volumes:
+        # Docker
+        docker_sock:
+          path: "/var/run/docker.sock"
+          read_only: false
+          file: true
+        nomad_logs:
+          path: "/var/lib/cluster/nomad/alloc"
+          read_only: true
+        alloy_data:
+          path: "/var/lib/cluster/alloy"
+          read_only: false
+        notebooks:
+          path: "/srv/cluster/notebooks"
+          read_only: false
+        marimohub_runtime:
+          path: "/var/lib/cluster/marimo-hub"
+          read_only: false
+        qbittorrent_config:
+          path: "/var/lib/cluster/qbittorrent"
+          read_only: false
+        torrents:
+          path: "/srv/cluster/media/torrents"
+          read_only: false
+        torrents_complete:
+          path: "/srv/cluster/media/torrents/complete"
+          read_only: false
+        torrents_incomplete:
+          path: "/srv/cluster/media/torrents/incomplete"
+          read_only: false
+        gluetun:
+          path: "/etc/cluster/gluetun"
+          read_only: false
+        plex_config:
+          path: "/var/lib/cluster/plex"
+          read_only: false
+        # Redis
+        redis_data:
+          path: "/var/lib/cluster/redis"
+          read_only: false
+        rabbitmq_data:
+          path: "/var/lib/cluster/rabbitmq"
+          read_only: false
+        filebrowser_config:
+          path: "/var/lib/cluster/filebrowser/config"
+          read_only: false
+        filebrowser_database:
+          path: "/var/lib/cluster/filebrowser/database"
+          read_only: false
+          file: true
+      tags:
+        class: pc
+        location: home
+        availability: persistent
+    ho:
+      nomad_reserved_cpu: 2000
+      nomad_reserved_memory: 5120
+      ansible_host: 100.100.1.51
+      tailscale_ip: 100.100.1.51
+      nomad_roles:
+        - client
+      consul_roles:
+        - client
+      nomad_volumes:
+        # RabbitMQ
+        rabbitmq_data:
+          path: "/var/lib/cluster/rabbitmq"
+          read_only: false
+        # Traefik
+        traefik_config:
+          path: "/etc/cluster/traefik"
+          read_only: true
+        traefik_runtime:
+          path: "/var/lib/cluster/traefik"
+          read_only: false
+        traefik_log:
+          path: "/var/log/cluster/traefik"
+          read_only: false
+        # Glance
+        glance_config:
+          path: "/etc/cluster/glance"
+          read_only: true
+        glance_assets:
+          path: "/etc/cluster/glance/assets"
+          read_only: true
+        # CoreDNS
+        coredns_config:
+          path: "/etc/cluster/coredns"
+          read_only: true
+        # RustFS
+        rustfs_data:
+          path: "/var/lib/cluster/rustfs/data"
+          read_only: false
+        rustfs_logs:
+          path: "/var/log/cluster/rustfs"
+          read_only: false
+        nomad_logs:
+          path: "/var/lib/cluster/nomad/alloc"
+          read_only: true
+        alloy_data:
+          path: "/var/lib/cluster/alloy"
+          read_only: false
+        postgres_data:
+          path: "/var/lib/cluster/postgres"
+          read_only: false
+        # Auth
+        pocketid_data:
+          path: "/var/lib/cluster/pocket-id"
+          read_only: false
+        tinyauth_data:
+          path: "/var/lib/cluster/tinyauth"
+          read_only: false
+        # Share Note
+        notesx_db:
+          path: "/var/lib/cluster/notesx/db"
+          read_only: false
+        notesx_userfiles:
+          path: "/var/lib/cluster/notesx/userfiles"
+          read_only: false
+        open_webui_data:
+          path: "/var/lib/cluster/open-webui"
+          read_only: false
+        obsidian_vaults:
+          path: "/srv/cluster/obsidian/vaults"
+          read_only: false
+        obsidian_mcp_data:
+          path: "/var/lib/cluster/obsidian-mcp"
+          read_only: false
+        obsidian_mcp_vault:
+          path: "/var/lib/cluster/obsidian-mcp/vault"
+          read_only: false
+        rick_tts_data:
+          path: "/var/lib/cluster/rick-tts"
+          read_only: false
+        registry_data:
+          path: "/var/lib/cluster/registry"
+          read_only: false
+      tags:
+        provider: hostinger
+        class: publicip
+        location: cloud
+        availability: persistent
+    ampere1:
+      nomad_reserved_cpu: 1000
+      nomad_reserved_memory: 4096
+      ansible_host: 100.100.1.52
+      tailscale_ip: 100.100.1.52
+      nomad_roles:
+        - client
+        - server
+      consul_roles:
+        - server
+        - client
+      nomad_volumes:
+        nomad_logs:
+          path: "/var/lib/cluster/nomad/alloc"
+          read_only: true
+        # MetaMCP
+        metamcp_servers:
+          path: "/etc/cluster/metamcp/mcp-servers"
+          read_only: true
+        metamcp_cache:
+          path: "/var/cache/cluster/metamcp/uv"
+          read_only: false
+        # Redis
+        redis_data:
+          path: "/var/lib/cluster/redis"
+          read_only: false
+        grafana_data:
+          path: "/var/lib/cluster/grafana"
+          read_only: false
+        loki_data:
+          path: "/var/lib/cluster/loki"
+          read_only: false
+        mimir_data:
+          path: "/var/lib/cluster/mimir"
+          read_only: false
+        alloy_data:
+          path: "/var/lib/cluster/alloy"
+          read_only: false
+        dbx_data:
+          path: "/var/lib/cluster/dbx"
+          read_only: false
+        searxng_config:
+          path: "/etc/cluster/searxng"
+          read_only: false
+        searxng_cache:
+          path: "/var/cache/cluster/searxng"
+          read_only: false
+        coredns_config:
+          path: "/etc/cluster/coredns"
+          read_only: true
+      tags:
+        provider: oracle
+        class: publicip
+        location: cloud
+        availability: persistent
+    macbook16:
+      nomad_reserved_cpu: 4800
+      nomad_reserved_memory: 10240
+      ansible_host: 100.96.114.116
+      tailscale_ip: 100.96.114.116
+      consul_node_name: macbook16
+      nomad_roles:
+        - client
+      consul_roles:
+        - client
+      nomad_volumes:
+        nomad_logs:
+          path: "/var/lib/cluster/nomad/alloc"
+          read_only: true
+        alloy_data:
+          path: "/var/lib/cluster/alloy"
+          read_only: false
+        # DeepTutor
+        tutor_data:
+          path: "/var/lib/cluster/deeptutor"
+          read_only: false
+      tags:
+        class: pc
+        location: home
+        availability: optional
+  vars:
+    nomad_data_dir: "/var/lib/cluster/nomad"
+    nomad_config_dir: "/etc/cluster/nomad"
+    consul_data_dir: "/var/lib/cluster/consul"
+    consul_config_dir: "/etc/cluster/consul"
+    nomad_version: "2.0.7-1"
+    consul_version: "2.1.0-1"
+    tailscale_version: "1.104.4"
+    nomad_memory_oversubscription_enabled: true
+    nomad_acl_enabled: true
+    consul_acl_enabled: true
+    ansible_become_password: "{{ lookup('env', 'ROOT_PASS') }}"
+    tailscale_auth_token: "{{ lookup('env', 'TAILSCALE_AUTH_TOKEN') }}"
+    tailscale_api_token: "{{ lookup('env', 'TAILSCALE_API_TOKEN') }}"
+    docker_user: "{{ lookup('env', 'DOCKER_USER') }}"

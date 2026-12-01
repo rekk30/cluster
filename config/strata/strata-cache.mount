@@ -1,0 +1,13 @@
+[Unit]
+Description=Strata conversation cache on Samsung 960 PRO
+JobTimeoutSec=30
+
+[Mount]
+What=/dev/disk/by-uuid/7de4bbed-9126-4fdb-8ad3-e902717bc51a
+Where=/var/lib/cluster/strata-cache
+Type=ext4
+Options=noatime,nodev,nosuid,nofail
+TimeoutSec=30
+
+[Install]
+WantedBy=multi-user.target

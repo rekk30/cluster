@@ -1,0 +1,13 @@
+[Unit]
+Description=Stock-limit CPU and GPU performance policy for rekkserver
+Wants=systemd-udev-settle.service nvidia-persistenced.service
+After=systemd-udev-settle.service nvidia-persistenced.service
+Before=nomad.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/sbin/rekkserver-performance.py
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

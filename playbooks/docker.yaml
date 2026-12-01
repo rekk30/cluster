@@ -1,0 +1,11 @@
+---
+- name: Install and configure Docker
+  hosts: raspberry
+  become: True
+  roles:
+    - role: geerlingguy.docker
+      vars:
+        docker_users:
+          - "{{ docker_user }}"
+        docker_service_state: started
+        docker_service_enabled: true

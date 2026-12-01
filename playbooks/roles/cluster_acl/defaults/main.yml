@@ -1,0 +1,7 @@
+---
+cluster_credentials_dir: "{{ lookup('env', 'HOME') }}/.config/cluster"
+cluster_nomad_api: "http://100.100.1.52:4646"
+cluster_consul_api: "http://100.100.1.52:8500"
+cluster_nomad_admin: "{{ lookup('env', 'NOMAD_TOKEN') }}"
+cluster_consul_admin: "{{ lookup('env', 'CONSUL_HTTP_TOKEN') }}"
+cluster_policy_dir: "{{ role_path }}/../../../policies"

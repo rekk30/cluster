@@ -1,0 +1,43 @@
+---
+- name: Install packages with failure-safe timer restoration
+  block:
+    - name: Record current automatic APT timer state
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+      loop: "{{ nomad_apt_daily_units | select('search', '\\.timer$') | list }}"
+      register: nomad_apt_timer_state
+      changed_when: false
+      failed_when: false
+      when: nomad_stop_apt_daily_units | bool
+
+    - name: Stop automatic APT jobs before managed package operations
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        state: stopped
+      loop: "{{ nomad_apt_daily_units }}"
+      failed_when: false
+      when: nomad_stop_apt_daily_units | bool
+
+    - name: Install dependencies and declared agent packages
+      ansible.builtin.apt:
+        name:
+          - wget
+          - gpg
+          - coreutils
+          - "nomad{{ ('=' + nomad_version) if nomad_version else '' }}"
+          - "consul{{ ('=' + consul_version) if consul_version else '' }}"
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+        lock_timeout: "{{ nomad_apt_lock_timeout }}"
+        update_cache_retries: 5
+        update_cache_retry_max_delay: 30
+  always:
+    - name: Restore only timers that were previously active
+      ansible.builtin.systemd_service:
+        name: "{{ item.item }}"
+        state: started
+      loop: "{{ nomad_apt_timer_state.results | default([]) }}"
+      when:
+        - nomad_stop_apt_daily_units | bool
+        - item.status.ActiveState | default('') == 'active'

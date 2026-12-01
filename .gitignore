@@ -1,0 +1,46 @@
+# Secrets and local credentials (public age recipients are safe to track).
+.env
+.env.*
+!.env.example
+*.env
+!*.env.example
+# SOPS-encrypted authoritative source, not plaintext credentials.
+!secrets/cluster.env
+*.tfvars
+*.tfvars.json
+*.nomadvars.hcl
+*.nomadvars.json
+*.key
+*.pem
+*.token
+secrets/plaintext/
+
+# Machine-local and generated files.
+.DS_Store
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.direnv/
+.task/
+.pi/
+.opencode/
+node_modules/
+trash/
+migration/
+improvements/controller-oneenv-backups/
+config/rekkserver-recovery/
+config/dashboard/.capture-backups/
+*.log
+*.pid
+benchmark-results/
+*.snapshot
+*.snap
+*.bak
+*.back
+
+# Preserve encrypted secret sources.
+!*.sops.json
+!*.sops.yaml
+!*.sops.yml
+.ruff_cache/

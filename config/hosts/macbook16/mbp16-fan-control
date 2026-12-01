@@ -1,0 +1,70 @@
+#!/bin/sh
+set -eu
+
+low_temp=50
+high_temp=75
+
+# applesmc (T2 kernel 7.2+) exposes fanN_manual/fanN_output on the ACPI device;
+# macsmc_hwmon (older T2 kernels) exposes fanN_target under hwmon. Support both,
+# but only chassis fans: amdgpu also publishes fan1_target and rejects writes.
+fan_dirs=
+for dir in /sys/class/hwmon/hwmon*; do
+  [ "$(cat "$dir/name" 2>/dev/null || true)" = macsmc_hwmon ] && fan_dirs="$fan_dirs $dir"
+done
+for manual in /sys/bus/acpi/devices/APP*/fan1_manual; do
+  [ -e "$manual" ] && fan_dirs="$fan_dirs ${manual%/*}"
+done
+if [ -z "$fan_dirs" ]; then
+  echo "mbp16-fan-control: no controllable fan interface found" >&2
+  exit 1
+fi
+
+speed_for() { # min max temp
+  if [ "$3" -le "$low_temp" ]; then
+    echo "$1"
+  elif [ "$3" -ge "$high_temp" ]; then
+    echo "$2"
+  else
+    echo $(( $1 + ($2 - $1) * ($3 - low_temp) / (high_temp - low_temp) ))
+  fi
+}
+
+set_fans() {
+  temp=$1
+  for dir in $fan_dirs; do
+    for target in "$dir"/fan*_target; do
+      [ -e "$target" ] || continue
+      base=${target%_target}
+      printf '%s\n' "$(speed_for "$(cat "${base}_min")" "$(cat "${base}_max")" "$temp")" > "$target"
+    done
+    for manual in "$dir"/fan*_manual; do
+      [ -e "$manual" ] || continue
+      base=${manual%_manual}
+      printf '1\n' > "$manual"
+      printf '%s\n' "$(speed_for "$(cat "${base}_min")" "$(cat "${base}_max")" "$temp")" > "${base}_output"
+    done
+  done
+}
+
+release_fans() { # hand fans back to firmware control
+  for dir in $fan_dirs; do
+    for manual in "$dir"/fan*_manual; do
+      [ -e "$manual" ] && printf '0\n' > "$manual"
+    done
+  done
+}
+
+trap 'release_fans' INT TERM EXIT
+while :; do
+  hottest=0
+  for input in /sys/class/hwmon/hwmon*/temp*_input \
+               /sys/bus/acpi/devices/APP*/temp*_input; do
+    temp=$(cat "$input" 2>/dev/null || true)
+    case $temp in
+      ''|*[!0-9]*) continue ;;
+    esac
+    [ "$temp" -le 110000 ] && [ "$temp" -gt "$hottest" ] && hottest=$temp
+  done
+  set_fans $((hottest / 1000))
+  sleep 2
+done

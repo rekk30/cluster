@@ -1,0 +1,3 @@
+creation_rules:
+  - path_regex: secrets/cluster\.env$
+    age: age105vcsunrt7a2cexvjzl2k24hxaqfem5lxymljg2e8t9nw67xspfq329lw6

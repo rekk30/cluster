@@ -1,0 +1,4 @@
+#SPDX-License-Identifier: MIT-0
+---
+tailscale_api_key: ""
+tailscale_tailnet_name: "-"

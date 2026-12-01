@@ -1,0 +1,221 @@
+---
+- name: Deliver and run pinned Strata Gyro-M Abliterated inference
+  hosts: rekkserver
+  become: true
+  gather_facts: false
+  environment:
+    XDG_RUNTIME_DIR: /run/user/1000
+    DBUS_SESSION_BUS_ADDRESS: unix:path=/run/user/1000/bus
+  tasks:
+    - name: Require the centrally managed local-model credential
+      ansible.builtin.assert:
+        that:
+          - lookup('env', 'LITELLM_QWEN_CHAT_API_KEY') | length > 0
+      no_log: true
+      diff: false
+
+    - name: Require the validated persistent-cache engine
+      ansible.builtin.stat:
+        path: /home/rekk/projects/local-llm/Strata/engine/strata-gyro-m-abliterated-cache
+        checksum_algorithm: sha256
+      register: strata_cache_engine
+
+    - name: Refuse deployment without the cache-enabled binary
+      ansible.builtin.assert:
+        that:
+          - strata_cache_engine.stat.exists
+          - strata_cache_engine.stat.isreg
+          - strata_cache_engine.stat.executable
+          - strata_cache_engine.stat.checksum == '15599e0156c7c143eb2229249cfef18c0e193d372797c9c371795dae34dcd2e9'
+
+    - name: Require the qualified immutable frontend release
+      ansible.builtin.stat:
+        path: /home/rekk/projects/local-llm/Strata/engine/gyro-m-release-20261026/serve/server.py
+        checksum_algorithm: sha256
+      register: strata_frontend
+
+    - name: Refuse deployment without the pinned frontend
+      ansible.builtin.assert:
+        that:
+          - strata_frontend.stat.exists
+          - strata_frontend.stat.isreg
+          - strata_frontend.stat.checksum == '0b4e05027dccaf315311f516991821a35f7311cb0b9ba3d97e89061c9d1292a1'
+
+    - name: Check whether the inactive legacy IQ unit is installed
+      ansible.builtin.command:
+        argv: [systemctl, --user, list-unit-files, strata-iq3-xxs.service, --no-legend]
+      register: strata_legacy_unit
+      changed_when: false
+      become_user: rekk
+
+    - name: Stop and disable only the legacy IQ owner before M transition
+      ansible.builtin.systemd_service:
+        name: strata-iq3-xxs.service
+        scope: user
+        enabled: false
+        state: stopped
+      become_user: rekk
+      when: "'strata-iq3-xxs.service' in strata_legacy_unit.stdout"
+
+    - name: Check whether the retired IQ boot setup is installed
+      ansible.builtin.command:
+        argv: [systemctl, --user, list-unit-files, strata-setup-iq3-xxs.service, --no-legend]
+      register: strata_legacy_setup
+      changed_when: false
+      become_user: rekk
+
+    - name: Keep the retired IQ boot setup disabled
+      ansible.builtin.systemd_service:
+        name: strata-setup-iq3-xxs.service
+        scope: user
+        enabled: false
+        state: stopped
+      become_user: rekk
+      when: "'strata-setup-iq3-xxs.service' in strata_legacy_setup.stdout"
+
+    - name: Create cache SSD mountpoint
+      ansible.builtin.file:
+        path: /var/lib/cluster/strata-cache
+        state: directory
+        mode: "0755"
+
+    - name: Deliver cache mount without making it a boot requirement
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../config/strata/strata-cache.mount"
+        dest: '/etc/systemd/system/var-lib-cluster-strata\x2dcache.mount'
+        mode: "0644"
+      register: strata_cache_mount
+
+    - name: Enable and mount the existing cache filesystem
+      ansible.builtin.systemd_service:
+        name: 'var-lib-cluster-strata\x2dcache.mount'
+        daemon_reload: "{{ strata_cache_mount.changed }}"
+        enabled: true
+        state: started
+
+    - name: Verify the mounted cache SSD before creating writable state
+      ansible.builtin.command:
+        argv: [findmnt, --noheadings, --raw, --output, UUID, --target, /var/lib/cluster/strata-cache]
+      register: strata_cache_uuid
+      changed_when: false
+
+    - name: Refuse system-disk fallback or another cache filesystem
+      ansible.builtin.assert:
+        that:
+          - strata_cache_uuid.stdout | trim == '7de4bbed-9126-4fdb-8ad3-e902717bc51a'
+
+    - name: Create private persistent cache directory
+      ansible.builtin.file:
+        path: /var/lib/cluster/strata-cache/conversations
+        state: directory
+        owner: rekk
+        group: rekk
+        mode: "0700"
+
+    - name: Create stable launcher and provenance directory without source overwrite
+      ansible.builtin.file:
+        path: /home/rekk/projects/local-llm/Strata/engine/gyro-m-cache
+        state: directory
+        owner: rekk
+        group: rekk
+        mode: "0700"
+
+    - name: Deliver the qualified global-budget and full-identity helper
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../scripts/strata_cache_launch.py"
+        dest: /home/rekk/projects/local-llm/Strata/engine/gyro-m-cache/strata_cache_launch.py
+        owner: rekk
+        group: rekk
+        mode: "0755"
+      register: strata_cache_launcher
+
+    - name: Deliver the stable M executable wrapper
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../config/strata/strata-gyro-m-abliterated-cache-launch"
+        dest: /home/rekk/projects/local-llm/Strata/engine/strata-gyro-m-abliterated-cache-launch
+        owner: rekk
+        group: rekk
+        mode: "0755"
+      register: strata_cache_wrapper
+
+    - name: Deliver the qualified host-safe memory admission helper
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../scripts/strata_memory_admission.py"
+        dest: /home/rekk/projects/local-llm/Strata/engine/gyro-m-cache/strata_memory_admission.py
+        owner: rekk
+        group: rekk
+        mode: "0755"
+      register: strata_memory_admission
+
+    - name: Create inference configuration, log and user-unit directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: rekk
+        group: rekk
+        mode: "0700"
+      loop:
+        - /etc/cluster/strata
+        - /var/log/cluster/strata
+        - /home/rekk/.config/systemd/user
+
+    - name: Deliver authoritative interactive configuration
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../config/strata/strata-gyro-m-abliterated.json"
+        dest: /etc/cluster/strata/strata-gyro-m-abliterated.json
+        owner: rekk
+        group: rekk
+        mode: "0600"
+      register: strata_config
+
+    - name: Deliver private runtime authentication environment
+      ansible.builtin.copy:
+        content: "STRATA_API_KEY={{ lookup('env', 'LITELLM_QWEN_CHAT_API_KEY') | to_json }}\n"
+        dest: /etc/cluster/strata/api.env
+        owner: rekk
+        group: rekk
+        mode: "0600"
+      no_log: true
+      diff: false
+      register: strata_credentials
+
+    - name: Deliver persistent inference user unit
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../config/strata/strata-gyro-m-abliterated.service"
+        dest: /home/rekk/.config/systemd/user/strata-gyro-m-abliterated.service
+        owner: rekk
+        group: rekk
+        mode: "0644"
+      register: strata_unit
+
+    - name: Preserve inference startup without interactive login
+      ansible.builtin.command: loginctl enable-linger rekk
+      args:
+        creates: /var/lib/systemd/linger/rekk
+
+    - name: Enable and reconcile only the managed inference service
+      tags: [strata_activate]
+      ansible.builtin.systemd_service:
+        name: strata-gyro-m-abliterated.service
+        scope: user
+        enabled: true
+        daemon_reload: "{{ strata_unit.changed }}"
+        state: "{{ 'restarted' if strata_config.changed or strata_credentials.changed or strata_unit.changed or strata_cache_launcher.changed or strata_cache_wrapper.changed or strata_memory_admission.changed else 'started' }}"
+      become_user: rekk
+
+    - name: Wait for the model and CPU encoder to load
+      tags: [strata_activate]
+      ansible.builtin.uri:
+        url: http://100.100.2.2:18089/health
+        return_content: true
+      delegate_to: localhost
+      become: false
+      register: strata_health
+      until: >-
+        strata_health.status == 200 and strata_health.json.loaded | default(false)
+        and strata_health.json.model | default('') == 'qwen3.8-flash-next-gyro-m-abliterated'
+        and strata_health.json.max_context | default(0) == 262144
+        and strata_health.json.images | default(false)
+        and strata_health.json.api_key | default(false)
+      retries: 60
+      delay: 5

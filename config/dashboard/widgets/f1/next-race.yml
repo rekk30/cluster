@@ -1,0 +1,14 @@
+- type: custom-api
+  title: Next Round
+  cache: 5m
+  url: https://f1.private.2kb.zip/f1/next_race/
+  template: |
+    <div class="flex flex-column gap-10">
+      {{ $session := index (.JSON.Array "race") 0 }}
+      <p class="size-h5">{{ .JSON.String "season" }}, Round {{ .JSON.String "round" }}</p>
+      <p class="color-highlight">{{ $session.String "raceName" }}</p>
+      <p class="color-primary">{{ .JSON.String "next_event.session" }} <span class="color-highlight" {{ parseRelativeTime "rfc3339" (.JSON.String "next_event.datetime") }}></span></p>
+      <p class="size-h5">{{ .JSON.String "next_event.date" }} @ {{ .JSON.String "next_event.time" }}</p>
+      <img src="https://f1.private.2kb.zip/f1/next_map/" style="max-width: 100%; height: auto; border-radius: 8px;" />
+      <p class="size-h6">{{ $session.String "circuit.circuitName" }} · {{ $session.String "laps" }} laps · {{ $session.String "circuit.circuitLengthKm" }} km</p>
+    </div>

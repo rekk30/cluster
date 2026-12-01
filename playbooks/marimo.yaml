@@ -1,0 +1,28 @@
+---
+- name: Prepare single-user Marimo state and kernel caches
+  hosts: rekkserver
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Create persistent Hub state and caches
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: "{{ item.owner }}"
+        group: "{{ item.owner }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - {path: /var/lib/cluster/marimo-hub, owner: root, mode: '0700'}
+        - {path: /var/lib/cluster/marimo-hub/storage, owner: root, mode: '0700'}
+        - {path: /var/lib/cluster/marimo-hub/cache, owner: '1000', mode: '0755'}
+        - {path: /var/lib/cluster/marimo-hub/cache/uv, owner: '1000', mode: '0755'}
+        - {path: /var/lib/cluster/marimo-hub/cache/huggingface, owner: '1000', mode: '0755'}
+        - {path: /var/lib/cluster/marimo-hub/cache/huggingface/hub, owner: '1000', mode: '0755'}
+    - name: Inspect dedicated kernel network
+      ansible.builtin.command: docker network inspect cluster-marimo
+      register: marimo_network
+      changed_when: false
+      failed_when: marimo_network.rc not in [0, 1]
+    - name: Create dedicated kernel network
+      ansible.builtin.command: docker network create cluster-marimo
+      when: marimo_network.rc == 1

@@ -1,0 +1,26 @@
+- name: Home
+  columns:
+    - size: full
+      widgets:
+        - type: group
+          widgets:
+            - $include: ../widgets/services.yml
+            - $include: ../widgets/status/cluster.yml
+    - size: small
+      widgets:
+        - type: group
+          widgets:
+            - $include: ../widgets/f1/next-race.yml
+            - $include: ../widgets/f1/drivers.yml
+            - $include: ../widgets/f1/constructors.yml
+        - $include: ../widgets/status/torrents.yml
+        - type: markets
+          markets:
+            - symbol: SPY
+              name: S&P 500
+            - symbol: BTC-USD
+              name: Bitcoin
+            - symbol: VWCE.DE
+              name: Vanguard FTSE All-World UCITS ETF
+            - symbol: AGGU.L
+              name: iShares Core Global Aggregate Bond UCITS ETF

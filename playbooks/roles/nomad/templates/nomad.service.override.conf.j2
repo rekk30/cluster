@@ -1,0 +1,9 @@
+[Unit]
+Wants=consul.service tailscale-ready.service
+After=consul.service tailscale-ready.service
+
+[Service]
+EnvironmentFile=
+EnvironmentFile=-{{ nomad_config_dir }}/nomad.env
+ExecStart=
+ExecStart=/usr/bin/nomad agent -config={{ nomad_config_dir }}

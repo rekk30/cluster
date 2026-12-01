@@ -1,0 +1,71 @@
+---
+- name: Provision and deploy node ACL credentials without package changes
+  hosts: raspberry
+  become: true
+  tasks:
+    - name: Provision shared ACL policies and consumer tokens
+      include_role:
+        name: cluster_acl
+        tasks_from: shared
+        public: true
+      run_once: true
+
+    - name: Provision node credentials
+      include_role:
+        name: cluster_acl
+        tasks_from: node
+        public: true
+
+    - name: Configure agents when onboarding an existing client
+      include_role:
+        name: nomad
+        tasks_from: config
+        public: true
+      when: cluster_configure_agents | default(false) | bool
+
+    - name: Validate configured Consul before restarting
+      command: "consul validate {{ consul_config_dir }}"
+      changed_when: false
+      no_log: true
+      when: cluster_configure_agents | default(false) | bool
+
+    - name: Validate configured Nomad before restarting
+      command: "nomad config validate {{ nomad_config_dir }}"
+      changed_when: false
+      no_log: true
+      when: cluster_configure_agents | default(false) | bool
+
+    - name: Render private Consul credentials
+      template:
+        src: roles/nomad/templates/consul-acl-tokens.hcl.j2
+        dest: "{{ consul_config_dir }}/acl-tokens.hcl"
+        owner: consul
+        group: consul
+        mode: "0600"
+      no_log: true
+      notify: Reload Consul
+      when: not (cluster_configure_agents | default(false) | bool)
+
+    - name: Render private Nomad Consul credentials
+      template:
+        src: roles/nomad/templates/nomad-acl-consul.hcl.j2
+        dest: "{{ nomad_config_dir }}/acl-consul.hcl"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+      notify: Restart Nomad
+      when: not (cluster_configure_agents | default(false) | bool)
+
+  handlers:
+    - name: Reload Consul
+      systemd:
+        name: consul
+        state: reloaded
+    - name: Restart Nomad
+      systemd:
+        name: nomad
+        state: restarted
+
+- name: Configure shared read credentials for Traefik and Alloy
+  import_playbook: control-plane-consumers.yaml

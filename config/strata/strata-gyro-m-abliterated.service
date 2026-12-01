@@ -1,0 +1,27 @@
+[Unit]
+Description=Strata Gyro-M Abliterated inference with durable context cache
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=/home/rekk/projects/local-llm/Strata/engine/gyro-m-release-20261026
+EnvironmentFile=/etc/cluster/strata/api.env
+Environment=HIP_VISIBLE_DEVICES=0 ROCR_VISIBLE_DEVICES=0 GGML_CUDA_DISABLE_GRAPHS=1
+CPUAffinity=0-7
+ExecStartPre=/usr/bin/python3 /home/rekk/projects/local-llm/Strata/engine/gyro-m-cache/strata_memory_admission.py
+ExecStart=/home/rekk/projects/local-llm/Strata/.venv/bin/python serve/server.py --engine strata --config /etc/cluster/strata/strata-gyro-m-abliterated.json --host 100.100.2.2 --port 18089
+Restart=on-failure
+RestartSec=30
+KillSignal=SIGINT
+KillMode=control-group
+TimeoutStopSec=90
+LimitMEMLOCK=infinity
+MemoryHigh=40G
+# Admission must verify the calculated ceiling before the frontend can start.
+MemoryMax=1G
+MemorySwapMax=0
+LimitCORE=0
+UMask=0077
+
+[Install]
+WantedBy=default.target

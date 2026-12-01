@@ -1,0 +1,95 @@
+entryPoints:
+  # Public listeners bind the Ho public IP, injected at delivery from HO_PUBLIC_IP.
+  web:
+    address: "203.0.113.10:80"
+    http:
+      maxHeaderBytes: 1048576  # 1MB
+  websecure:
+    address: "203.0.113.10:443"
+    http:
+      maxHeaderBytes: 1048576  # 1MB
+      tls:
+        certResolver: lets-encrypt-dns
+        domains:
+          - main: "2kb.zip"
+            sans: ["*.2kb.zip"]
+          - main: "bot.2kb.zip"
+            sans: ["*.bot.2kb.zip"]
+          - main: "4kb.zip"
+            sans: ["*.4kb.zip"]
+  web-private:
+    address: 100.100.1.51:80
+    transport:
+      respondingTimeouts:
+        readTimeout: 600s
+        writeTimeout: 600s
+        idleTimeout: 600s
+  websecure-private:
+    address: 100.100.1.51:443
+    transport:
+      respondingTimeouts:
+        readTimeout: 600s
+        writeTimeout: 0s
+        idleTimeout: 600s
+    http:
+      tls:
+        certResolver: lets-encrypt-dns
+        domains:
+          - main: "2kb.zip"
+            sans: ["*.private.2kb.zip"]
+  postgres:
+    address: 100.100.1.51:5432
+  metrics:
+    address: 100.100.1.51:9002
+
+metrics:
+  prometheus:
+    entryPoint: metrics
+    addEntryPointsLabels: true
+    addServicesLabels: true
+    addRoutersLabels: true
+
+providers:
+  nomad:
+    endpoint:
+      address: "http://100.100.1.52:4646"
+    watch: true
+  file:
+    directory: "/etc/traefik/dynamic"
+    watch: true
+  consulCatalog:
+    endpoint:
+      address: "http://ho:8500"
+    exposedByDefault: false
+    watch: true
+
+certificatesResolvers:
+  lets-encrypt:
+    acme:
+      # No contact mailbox; issuance works, expiry notices are skipped.
+      storage: "/var/lib/traefik/acme.json"
+      tlsChallenge: {}
+  lets-encrypt-dns:
+    acme:
+      storage: "/var/lib/traefik/acme-dns.json"
+      dnsChallenge:
+        provider: cloudflare
+        resolvers:
+          - "1.1.1.1:53"                  # Use Cloudflare's DNS server for propagation check
+          - "8.8.8.8:53"                  # (Alternate) Google DNS for propagation check
+        delayBeforeCheck: 10
+
+log:
+  level: "INFO"
+accessLog:
+  filePath: "/var/log/traefik/access.log"
+  format: json
+  filters:
+    statusCodes:
+      - "400-499"
+      - "500-599"
+    retryAttempts: true
+    minDuration: "10ms"
+
+api:
+  dashboard: true

@@ -1,0 +1,447 @@
+logging {
+  level  = "info"
+  format = "logfmt"
+}
+
+prometheus.remote_write "mimir" {
+  endpoint {
+    url = "http://mimir.service.consul:9009/api/v1/push"
+  }
+}
+
+loki.write "loki" {
+  endpoint {
+    url = "http://loki.service.consul:3100/loki/api/v1/push"
+  }
+}
+
+prometheus.exporter.unix "host" {
+  procfs_path = "/host/proc"
+  sysfs_path  = "/host/sys"
+  rootfs_path = "/rootfs"
+  enable_collectors = ["systemd", "processes", "drm"]
+  filesystem {
+    mount_points_exclude = "^/(dev|proc|run/credentials/.+|sys|var/lib/docker/.+|opt/nomad/alloc/.+)($|/)"
+  }
+  systemd {
+    enable_restarts = true
+    start_time      = true
+    task_metrics    = true
+  }
+}
+
+prometheus.exporter.cadvisor "containers" {
+  docker_host      = "unix:///var/run/docker.sock"
+  docker_only      = true
+  storage_duration = "2m"
+}
+
+discovery.relabel "host" {
+  targets = prometheus.exporter.unix.host.targets
+
+  rule {
+    target_label = "cluster"
+    replacement  = sys.env("CLUSTER_NAME")
+  }
+  rule {
+    target_label = "node"
+    replacement  = sys.env("NOMAD_NODE_NAME")
+  }
+  rule {
+    target_label = "node_class"
+    replacement  = sys.env("NODE_CLASS")
+  }
+  rule {
+    target_label = "provider"
+    replacement  = sys.env("PROVIDER")
+  }
+  rule {
+    target_label = "arch"
+    replacement  = sys.env("NODE_ARCH")
+  }
+  rule {
+    target_label = "job"
+    replacement  = "host"
+  }
+}
+
+discovery.relabel "containers" {
+  targets = prometheus.exporter.cadvisor.containers.targets
+
+  rule {
+    target_label = "cluster"
+    replacement  = sys.env("CLUSTER_NAME")
+  }
+  rule {
+    target_label = "node"
+    replacement  = sys.env("NOMAD_NODE_NAME")
+  }
+  rule {
+    target_label = "node_class"
+    replacement  = sys.env("NODE_CLASS")
+  }
+  rule {
+    target_label = "provider"
+    replacement  = sys.env("PROVIDER")
+  }
+  rule {
+    target_label = "arch"
+    replacement  = sys.env("NODE_ARCH")
+  }
+  rule {
+    target_label = "job"
+    replacement  = "cadvisor"
+  }
+}
+
+prometheus.scrape "host" {
+  targets    = discovery.relabel.host.output
+  forward_to = [prometheus.remote_write.mimir.receiver]
+}
+
+prometheus.scrape "containers" {
+  targets    = discovery.relabel.containers.output
+  forward_to = [prometheus.remote_write.mimir.receiver]
+}
+
+prometheus.scrape "nomad" {
+  authorization {
+    type        = "Bearer"
+    credentials = sys.env("NOMAD_MONITOR_TOKEN")
+  }
+  targets = [{
+    __address__ = sys.env("NOMAD_HTTP_ADDR"),
+    __metrics_path__ = "/v1/metrics",
+    cluster = sys.env("CLUSTER_NAME"),
+    node = sys.env("NOMAD_NODE_NAME"),
+    node_class = sys.env("NODE_CLASS"),
+    provider = sys.env("PROVIDER"),
+    arch = sys.env("NODE_ARCH"),
+    job = "nomad",
+  }]
+  params = {
+    format = ["prometheus"],
+  }
+  forward_to = [prometheus.remote_write.mimir.receiver]
+}
+
+discovery.consul "metrics" {
+  server = "127.0.0.1:8500"
+  token  = sys.env("CONSUL_MONITOR_TOKEN")
+  tags   = ["metrics"]
+}
+
+discovery.relabel "consul_metrics" {
+  targets = discovery.consul.metrics.targets
+
+  rule {
+    source_labels = ["__meta_consul_service"]
+    regex         = "strata-observer"
+    action        = "drop"
+  }
+  rule {
+    source_labels = ["__meta_consul_node"]
+    regex         = sys.env("NOMAD_NODE_NAME")
+    action        = "keep"
+  }
+  rule {
+    source_labels = ["__meta_consul_service"]
+    target_label  = "job"
+  }
+  rule {
+    source_labels = ["__meta_consul_node"]
+    target_label  = "node"
+  }
+  rule {
+    target_label = "cluster"
+    replacement  = sys.env("CLUSTER_NAME")
+  }
+}
+
+prometheus.scrape "consul_metrics" {
+  targets    = discovery.relabel.consul_metrics.output
+  forward_to = [prometheus.remote_write.mimir.receiver]
+}
+
+discovery.relabel "strata" {
+  targets = discovery.consul.metrics.targets
+
+  rule {
+    source_labels = ["__meta_consul_service"]
+    regex         = "strata-observer"
+    action        = "keep"
+  }
+  rule {
+    source_labels = ["__meta_consul_node"]
+    regex         = sys.env("NOMAD_NODE_NAME")
+    action        = "keep"
+  }
+  rule {
+    source_labels = ["__meta_consul_node"]
+    target_label  = "node"
+  }
+  rule {
+    target_label = "job"
+    replacement  = "strata"
+  }
+  rule {
+    target_label = "instance"
+    replacement  = "strata-iq3-xxs"
+  }
+  rule {
+    target_label = "cluster"
+    replacement  = sys.env("CLUSTER_NAME")
+  }
+}
+
+prometheus.scrape "strata" {
+  targets         = discovery.relabel.strata.output
+  scrape_interval = "1s"
+  scrape_timeout  = "900ms"
+  forward_to      = [prometheus.remote_write.mimir.receiver]
+}
+
+discovery.nomad "applications" {
+  server           = "http://" + sys.env("NOMAD_HTTP_ADDR")
+  bearer_token     = sys.env("NOMAD_MONITOR_TOKEN")
+  follow_redirects = false
+}
+
+discovery.relabel "litellm" {
+  targets = discovery.nomad.applications.targets
+
+  rule {
+    source_labels = ["__meta_nomad_service"]
+    regex         = "litellm"
+    action        = "keep"
+  }
+  rule {
+    target_label = "alloy_node"
+    replacement  = sys.env("NOMAD_NODE_NAME")
+  }
+  rule {
+    source_labels = ["alloy_node"]
+    regex         = "rekkserver"
+    action        = "keep"
+  }
+  rule {
+    regex  = "alloy_node"
+    action = "labeldrop"
+  }
+  rule {
+    target_label = "job"
+    replacement  = "litellm"
+  }
+  rule {
+    target_label = "__metrics_path__"
+    replacement  = "/metrics/"
+  }
+  rule {
+    target_label = "cluster"
+    replacement  = sys.env("CLUSTER_NAME")
+  }
+  rule {
+    target_label = "node"
+    replacement  = "srv765031"
+  }
+  rule {
+    target_label = "node_class"
+    replacement  = "publicip"
+  }
+  rule {
+    target_label = "provider"
+    replacement  = "hostinger"
+  }
+  rule {
+    target_label = "arch"
+    replacement  = "amd64"
+  }
+}
+
+prometheus.scrape "litellm" {
+  targets         = discovery.relabel.litellm.output
+  scrape_interval = "1s"
+  scrape_timeout  = "900ms"
+  forward_to      = [prometheus.remote_write.mimir.receiver]
+  follow_redirects = false
+
+  authorization {
+    type        = "Bearer"
+    credentials = sys.env("LITELLM_METRICS_TOKEN")
+  }
+}
+
+discovery.relabel "search_stack_rekkserver" {
+  targets = [
+    {
+      __address__ = "100.100.1.52:9121",
+      alloy_node = sys.env("NOMAD_NODE_NAME"),
+      cluster = sys.env("CLUSTER_NAME"),
+      node = "ampere1",
+      node_class = "publicip",
+      provider = "oracle",
+      arch = "arm64",
+      job = "redis-metrics",
+    },
+    {
+      __address__ = "100.100.1.51:15692",
+      alloy_node = sys.env("NOMAD_NODE_NAME"),
+      cluster = sys.env("CLUSTER_NAME"),
+      node = "srv765031",
+      node_class = "publicip",
+      provider = "hostinger",
+      arch = "amd64",
+      job = "rabbitmq-metrics",
+    },
+    {
+      __address__ = "100.100.1.52:18084",
+      alloy_node = sys.env("NOMAD_NODE_NAME"),
+      cluster = sys.env("CLUSTER_NAME"),
+      node = "ampere1",
+      node_class = "publicip",
+      provider = "oracle",
+      arch = "arm64",
+      job = "flashrank",
+    },
+  ]
+
+  rule {
+    source_labels = ["alloy_node"]
+    regex         = "rekkserver"
+    action        = "keep"
+  }
+
+  rule {
+    regex  = "alloy_node"
+    action = "labeldrop"
+  }
+}
+
+prometheus.scrape "search_stack_rekkserver" {
+  targets    = discovery.relabel.search_stack_rekkserver.output
+  forward_to = [prometheus.remote_write.mimir.receiver]
+}
+
+discovery.relabel "searxng_rekkserver" {
+  targets = discovery.nomad.applications.targets
+
+  rule {
+    source_labels = ["__meta_nomad_service"]
+    regex         = "searxng"
+    action        = "keep"
+  }
+  rule {
+    target_label = "alloy_node"
+    replacement  = sys.env("NOMAD_NODE_NAME")
+  }
+  rule {
+    source_labels = ["alloy_node"]
+    regex         = "rekkserver"
+    action        = "keep"
+  }
+
+  rule {
+    regex  = "alloy_node"
+    action = "labeldrop"
+  }
+  rule {
+    target_label = "job"
+    replacement  = "searxng"
+  }
+  rule {
+    target_label = "cluster"
+    replacement  = sys.env("CLUSTER_NAME")
+  }
+  rule {
+    target_label = "node"
+    replacement  = "ampere1"
+  }
+  rule {
+    target_label = "node_class"
+    replacement  = "publicip"
+  }
+  rule {
+    target_label = "provider"
+    replacement  = "oracle"
+  }
+  rule {
+    target_label = "arch"
+    replacement  = "arm64"
+  }
+}
+
+prometheus.scrape "searxng_rekkserver" {
+  targets    = discovery.relabel.searxng_rekkserver.output
+  forward_to = [prometheus.remote_write.mimir.receiver]
+  follow_redirects = false
+
+  basic_auth {
+    username = "alloy"
+    password = sys.env("SEARXNG_METRICS_PASSWORD")
+  }
+}
+
+loki.source.journal "systemd" {
+  forward_to = [loki.process.systemd.receiver]
+  labels = {
+    cluster = sys.env("CLUSTER_NAME"),
+    node = sys.env("NOMAD_NODE_NAME"),
+    node_class = sys.env("NODE_CLASS"),
+    provider = sys.env("PROVIDER"),
+    arch = sys.env("NODE_ARCH"),
+    job = "systemd-journal",
+  }
+}
+
+loki.process "systemd" {
+  forward_to = [loki.write.loki.receiver]
+}
+
+local.file_match "varlog" {
+  path_targets = [{
+    __path__ = "/var/log/*.log",
+    cluster = sys.env("CLUSTER_NAME"),
+    node = sys.env("NOMAD_NODE_NAME"),
+    node_class = sys.env("NODE_CLASS"),
+    provider = sys.env("PROVIDER"),
+    arch = sys.env("NODE_ARCH"),
+    job = "varlog",
+  }]
+}
+
+loki.source.file "varlog" {
+  targets    = local.file_match.varlog.targets
+  forward_to = [loki.write.loki.receiver]
+}
+
+local.file_match "nomad_alloc_logs" {
+  path_targets = [{
+    __path__ = "/opt/nomad/alloc/*/alloc/logs/*.{stdout,stderr}.[0-9]*",
+    cluster = sys.env("CLUSTER_NAME"),
+    node = sys.env("NOMAD_NODE_NAME"),
+    node_class = sys.env("NODE_CLASS"),
+    provider = sys.env("PROVIDER"),
+    arch = sys.env("NODE_ARCH"),
+    job = "nomad-alloc",
+  }]
+}
+
+loki.source.file "nomad_alloc_logs" {
+  targets    = local.file_match.nomad_alloc_logs.targets
+  forward_to = [loki.process.nomad_alloc.receiver]
+}
+
+loki.process "nomad_alloc" {
+  stage.regex {
+    source     = "filename"
+    expression = "/opt/nomad/alloc/(?P<alloc_id>[^/]+)/alloc/logs/(?P<task>[^.]+)\\.(?P<stream>stdout|stderr)\\..*$"
+  }
+  stage.labels {
+    values = {
+      alloc_id = "alloc_id",
+      task = "task",
+      stream = "stream",
+    }
+  }
+  forward_to = [loki.write.loki.receiver]
+}

@@ -1,0 +1,29 @@
+---
+- name: Reconcile authoritative repository DNS configuration on both cloud nodes
+  hosts: ho:ampere1
+  gather_facts: false
+  become: true
+  vars:
+    dns_config_root: /etc/cluster/coredns
+    dns_config_files:
+      - Corefile
+      - private.2kb.zip.db
+  tasks:
+    - name: Create the namespaced DNS configuration directory
+      ansible.builtin.file:
+        path: "{{ dns_config_root }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Copy identical DNS files without logging their contents
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../config/coredns/{{ item }}"
+        dest: "{{ dns_config_root }}/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop: "{{ dns_config_files }}"
+      no_log: true
+      diff: false

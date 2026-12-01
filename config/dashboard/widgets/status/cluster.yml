@@ -1,0 +1,115 @@
+- type: custom-api
+  title: Cluster
+  cache: 30s
+  url: http://100.100.1.52:9009/prometheus/api/v1/query
+  parameters:
+    query: up{job="host",instance="srv765031"}
+  subrequests:
+    ho-cpu:
+      url: http://100.100.1.52:9009/prometheus/api/v1/query
+      parameters:
+        query: avg_over_time((100 - (avg(rate(node_cpu_seconds_total{instance="srv765031",mode="idle"}[5m])) * 100))[10m:])
+    ho-ram-used:
+      url: http://100.100.1.52:9009/prometheus/api/v1/query
+      parameters:
+        query: (node_memory_MemTotal_bytes{instance="srv765031"} - node_memory_MemAvailable_bytes{instance="srv765031"}) / 1073741824
+    ho-ram-total:
+      url: http://100.100.1.52:9009/prometheus/api/v1/query
+      parameters:
+        query: node_memory_MemTotal_bytes{instance="srv765031"} / 1073741824
+    rekk-up:
+      url: http://100.100.1.52:9009/prometheus/api/v1/query
+      parameters:
+        query: up{job="host",instance="rekkserver"}
+    rekk-cpu:
+      url: http://100.100.1.52:9009/prometheus/api/v1/query
+      parameters:
+        query: avg_over_time((100 - (avg(rate(node_cpu_seconds_total{instance="rekkserver",mode="idle"}[5m])) * 100))[10m:])
+    rekk-ram-used:
+      url: http://100.100.1.52:9009/prometheus/api/v1/query
+      parameters:
+        query: (node_memory_MemTotal_bytes{instance="rekkserver"} - node_memory_MemAvailable_bytes{instance="rekkserver"}) / 1073741824
+    rekk-ram-total:
+      url: http://100.100.1.52:9009/prometheus/api/v1/query
+      parameters:
+        query: node_memory_MemTotal_bytes{instance="rekkserver"} / 1073741824
+    ampere-up:
+      url: http://100.100.1.52:9009/prometheus/api/v1/query
+      parameters:
+        query: up{job="host",instance="ampere1"}
+    ampere-cpu:
+      url: http://100.100.1.52:9009/prometheus/api/v1/query
+      parameters:
+        query: avg_over_time((100 - (avg(rate(node_cpu_seconds_total{instance="ampere1",mode="idle"}[5m])) * 100))[10m:])
+    ampere-ram-used:
+      url: http://100.100.1.52:9009/prometheus/api/v1/query
+      parameters:
+        query: (node_memory_MemTotal_bytes{instance="ampere1"} - node_memory_MemAvailable_bytes{instance="ampere1"}) / 1073741824
+    ampere-ram-total:
+      url: http://100.100.1.52:9009/prometheus/api/v1/query
+      parameters:
+        query: node_memory_MemTotal_bytes{instance="ampere1"} / 1073741824
+    macbook-up:
+      url: http://100.100.1.52:9009/prometheus/api/v1/query
+      parameters:
+        query: up{job="host",instance="macbook16"}
+    macbook-cpu:
+      url: http://100.100.1.52:9009/prometheus/api/v1/query
+      parameters:
+        query: avg_over_time((100 - (avg(rate(node_cpu_seconds_total{instance="macbook16",mode="idle"}[5m])) * 100))[10m:])
+    macbook-ram-used:
+      url: http://100.100.1.52:9009/prometheus/api/v1/query
+      parameters:
+        query: (node_memory_MemTotal_bytes{instance="macbook16"} - node_memory_MemAvailable_bytes{instance="macbook16"}) / 1073741824
+    macbook-ram-total:
+      url: http://100.100.1.52:9009/prometheus/api/v1/query
+      parameters:
+        query: node_memory_MemTotal_bytes{instance="macbook16"} / 1073741824
+    gpu-vram-used:
+      url: http://100.100.1.52:9009/prometheus/api/v1/query
+      parameters:
+        query: gpu_used_vram / 1024
+    gpu-vram-total:
+      url: http://100.100.1.52:9009/prometheus/api/v1/query
+      parameters:
+        query: gpu_total_vram / 1024
+    gpu-temp:
+      url: http://100.100.1.52:9009/prometheus/api/v1/query
+      parameters:
+        query: gpu_edge_temperature
+  template: |
+    <div class="cluster-grid">
+      <div class="cluster-card">
+        <div class="cluster-card-title">ho</div>
+        {{ if eq (.JSON.String "data.result.0.value.1") "1" }}
+        <div>CPU <strong>{{ (.Subrequest "ho-cpu").JSON.Float "data.result.0.value.1" | printf "%.1f%%" }}</strong></div>
+        <div>RAM <strong>{{ (.Subrequest "ho-ram-used").JSON.Float "data.result.0.value.1" | printf "%.1f" }} / {{ (.Subrequest "ho-ram-total").JSON.Float "data.result.0.value.1" | printf "%.0f" }} GB</strong></div>
+        {{ else }}<div class="color-negative">OFFLINE</div>{{ end }}
+      </div>
+      <div class="cluster-card">
+        <div class="cluster-card-title">rekkserver</div>
+        {{ if eq ((.Subrequest "rekk-up").JSON.String "data.result.0.value.1") "1" }}
+        <div>CPU <strong>{{ (.Subrequest "rekk-cpu").JSON.Float "data.result.0.value.1" | printf "%.1f%%" }}</strong></div>
+        <div>RAM <strong>{{ (.Subrequest "rekk-ram-used").JSON.Float "data.result.0.value.1" | printf "%.1f" }} / {{ (.Subrequest "rekk-ram-total").JSON.Float "data.result.0.value.1" | printf "%.0f" }} GB</strong></div>
+        {{ else }}<div class="color-negative">OFFLINE</div>{{ end }}
+      </div>
+      <div class="cluster-card">
+        <div class="cluster-card-title">ampere1</div>
+        {{ if eq ((.Subrequest "ampere-up").JSON.String "data.result.0.value.1") "1" }}
+        <div>CPU <strong>{{ (.Subrequest "ampere-cpu").JSON.Float "data.result.0.value.1" | printf "%.1f%%" }}</strong></div>
+        <div>RAM <strong>{{ (.Subrequest "ampere-ram-used").JSON.Float "data.result.0.value.1" | printf "%.1f" }} / {{ (.Subrequest "ampere-ram-total").JSON.Float "data.result.0.value.1" | printf "%.0f" }} GB</strong></div>
+        {{ else }}<div class="color-negative">OFFLINE</div>{{ end }}
+      </div>
+      <div class="cluster-card">
+        <div class="cluster-card-title">macbook16</div>
+        {{ if eq ((.Subrequest "macbook-up").JSON.String "data.result.0.value.1") "1" }}
+        <div>CPU <strong>{{ (.Subrequest "macbook-cpu").JSON.Float "data.result.0.value.1" | printf "%.1f%%" }}</strong></div>
+        <div>RAM <strong>{{ (.Subrequest "macbook-ram-used").JSON.Float "data.result.0.value.1" | printf "%.1f" }} / {{ (.Subrequest "macbook-ram-total").JSON.Float "data.result.0.value.1" | printf "%.0f" }} GB</strong></div>
+        {{ else }}<div class="color-negative">OFFLINE</div>{{ end }}
+      </div>
+    </div>
+    <div class="cluster-gpu">
+      <span class="color-highlight">Radeon RX 6800 XT</span>
+      <span>VRAM {{ (.Subrequest "gpu-vram-used").JSON.Float "data.result.0.value.1" | printf "%.1f" }} / {{ (.Subrequest "gpu-vram-total").JSON.Float "data.result.0.value.1" | printf "%.0f" }} GB</span>
+      <span>{{ (.Subrequest "gpu-temp").JSON.Float "data.result.0.value.1" | printf "%.0f°C" }}</span>
+    </div>

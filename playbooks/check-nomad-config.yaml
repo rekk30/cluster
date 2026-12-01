@@ -1,0 +1,40 @@
+---
+# Read-only: fail if a node's live Nomad host-volume config drifted from
+# inventory, or if a declared path is missing. A Nomad agent restart refuses
+# to start on either condition, so catch it before an unattended restart does.
+- name: Compare live Nomad host volumes with inventory
+  hosts: raspberry
+  gather_facts: false
+  tasks:
+    - name: Read live host_volume declarations
+      ansible.builtin.command:
+        cmd: "grep -o 'host_volume \"[^\"]*\"' {{ nomad_config_dir }}/nomad.hcl"
+      register: live_volumes
+      changed_when: false
+      check_mode: false
+
+    - name: Compare volume names with inventory
+      vars:
+        live_names: "{{ live_volumes.stdout_lines | map('regex_replace', '.*\"([^\"]*)\"', '\\1') | sort }}"
+        wanted_names: "{{ nomad_volumes | default({}) | dict2items | map(attribute='key') | sort }}"
+      ansible.builtin.assert:
+        that: live_names == wanted_names
+        fail_msg: "drift: live={{ live_names | join(',') }} inventory={{ wanted_names | join(',') }}"
+        success_msg: "host volumes match inventory"
+
+    - name: Stat declared host volume paths
+      ansible.builtin.stat:
+        path: "{{ item.value.path }}"
+      loop: "{{ nomad_volumes | default({}) | dict2items }}"
+      loop_control:
+        label: "{{ item.value.path }}"
+      register: volume_paths
+      no_log: true
+
+    - name: Assert every declared path exists
+      ansible.builtin.assert:
+        that: item.stat.exists
+        fail_msg: "declared host volume path missing: {{ item.item.value.path }}"
+      loop: "{{ volume_paths.results }}"
+      loop_control:
+        label: "{{ item.item.value.path }}"

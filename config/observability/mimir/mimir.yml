@@ -1,0 +1,93 @@
+target: all
+multitenancy_enabled: false
+no_auth_tenant: homelab
+
+server:
+  http_listen_port: 9009
+  grpc_listen_port: 9096
+  log_level: info
+
+common:
+  storage:
+    backend: s3
+    s3:
+      endpoint: rustfs-s3.service.consul:9000
+      access_key_id: ${RUSTFS_S3_ACCESS_KEY}
+      secret_access_key: ${RUSTFS_S3_SECRET_KEY}
+      insecure: true
+      bucket_lookup_type: path
+      bucket_name: mimir-blocks
+
+blocks_storage:
+  backend: s3
+  s3:
+    endpoint: rustfs-s3.service.consul:9000
+    access_key_id: ${RUSTFS_S3_ACCESS_KEY}
+    secret_access_key: ${RUSTFS_S3_SECRET_KEY}
+    insecure: true
+    bucket_lookup_type: path
+    bucket_name: mimir-blocks
+  tsdb:
+    dir: /var/lib/mimir/tsdb
+  bucket_store:
+    sync_dir: /var/lib/mimir/bucket-store-sync
+
+compactor:
+  data_dir: /var/lib/mimir/compactor
+  compaction_interval: 30m
+  cleanup_interval: 15m
+  block_ranges: [2h, 12h, 24h]
+
+ingester:
+  ring:
+    replication_factor: 1
+    kvstore:
+      store: inmemory
+
+distributor:
+  ring:
+    kvstore:
+      store: inmemory
+
+ruler:
+  enable_api: true
+  rule_path: /var/lib/mimir/ruler
+  ring:
+    kvstore:
+      store: inmemory
+
+ruler_storage:
+  backend: s3
+  s3:
+    endpoint: rustfs-s3.service.consul:9000
+    access_key_id: ${RUSTFS_S3_ACCESS_KEY}
+    secret_access_key: ${RUSTFS_S3_SECRET_KEY}
+    insecure: true
+    bucket_lookup_type: path
+    bucket_name: mimir-ruler
+
+alertmanager:
+  data_dir: /var/lib/mimir/alertmanager
+  external_url: https://mimir.private.2kb.zip/alertmanager
+
+alertmanager_storage:
+  backend: s3
+  s3:
+    endpoint: rustfs-s3.service.consul:9000
+    access_key_id: ${RUSTFS_S3_ACCESS_KEY}
+    secret_access_key: ${RUSTFS_S3_SECRET_KEY}
+    insecure: true
+    bucket_lookup_type: path
+    bucket_name: mimir-alertmanager
+
+store_gateway:
+  sharding_ring:
+    replication_factor: 1
+    kvstore:
+      store: inmemory
+
+limits:
+  compactor_blocks_retention_period: 60d
+  ingestion_rate: 50000
+  ingestion_burst_size: 100000
+  max_global_series_per_user: 1000000

@@ -1,0 +1,85 @@
+---
+- name: Apply requested native performance policy
+  hosts: rekkserver
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Permit rekk GPU experiments to lock required host buffers
+      ansible.builtin.copy:
+        dest: /etc/security/limits.d/90-rekkserver-gpu.conf
+        content: |
+          rekk soft memlock unlimited
+          rekk hard memlock unlimited
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Create scoped systemd memory-lock override directories
+      ansible.builtin.file:
+        path: "/etc/systemd/system/{{ item }}.d"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      loop: [user@1000.service, tailscaled.service, nomad.service]
+
+    - name: Allow user manager, remote shells and Nomad GPU tasks to lock buffers
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/{{ item }}.d/90-gpu-memlock.conf"
+        content: |
+          [Service]
+          LimitMEMLOCK=infinity
+        owner: root
+        group: root
+        mode: "0644"
+      loop: [user@1000.service, tailscaled.service, nomad.service]
+      register: gpu_memlock_overrides
+
+    - name: Deliver stock-limit performance worker
+      ansible.builtin.copy:
+        src: ../scripts/rekkserver-performance.py
+        dest: /usr/local/sbin/rekkserver-performance.py
+        owner: root
+        group: root
+        mode: "0755"
+      register: performance_worker
+
+    - name: Deliver narrow Docker GPU buffer-limit merger
+      ansible.builtin.copy:
+        src: ../scripts/docker-gpu-memlock.py
+        dest: /usr/local/sbin/docker-gpu-memlock.py
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Configure Docker GPU buffer limits without restarting current workloads
+      ansible.builtin.command: python3 /usr/local/sbin/docker-gpu-memlock.py
+      register: docker_memlock
+      changed_when: docker_memlock.stdout == 'changed'
+
+    - name: Validate Docker configuration before the planned reboot
+      ansible.builtin.command: dockerd --validate --config-file=/etc/docker/daemon.json
+      changed_when: false
+
+    - name: Deliver persistent performance unit
+      ansible.builtin.copy:
+        src: ../config/strata/rekkserver-performance.service
+        dest: /etc/systemd/system/rekkserver-performance.service
+        owner: root
+        group: root
+        mode: "0644"
+      register: performance_unit
+
+    - name: Read current hardware policy without changing it
+      ansible.builtin.command: python3 /usr/local/sbin/rekkserver-performance.py --check
+      register: performance_probe
+      changed_when: false
+      failed_when: performance_probe.rc not in [0, 2]
+      when: not ansible_check_mode
+
+    - name: Enable and apply stock-limit performance policy
+      ansible.builtin.systemd_service:
+        name: rekkserver-performance.service
+        daemon_reload: "{{ performance_unit.changed or gpu_memlock_overrides.changed }}"
+        enabled: true
+        state: "{{ 'restarted' if performance_worker.changed or performance_unit.changed or (performance_probe.rc | default(0)) == 2 else 'started' }}"

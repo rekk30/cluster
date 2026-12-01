@@ -1,0 +1,8 @@
+- name: Blogs
+  columns:
+    - size: full
+      widgets:
+      - type: group
+        widgets:
+          - $include: ../widgets/blogs/news.yml
+          - $include: ../widgets/blogs/all.yml

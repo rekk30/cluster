@@ -1,0 +1,6 @@
+acl {
+  tokens {
+    agent = "{{ consul_agent_token }}"
+    dns = "{{ hostvars['localhost'].cluster_consul_reader_token }}"
+  }
+}

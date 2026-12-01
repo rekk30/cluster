@@ -1,0 +1,14 @@
+$ORIGIN private.2kb.zip.
+$TTL 30
+@ IN SOA ns.private.2kb.zip. admin.private.2kb.zip. (
+    2026100401 ; serial
+    7200       ; refresh
+    3600       ; retry
+    1209600    ; expire
+    30         ; minimum
+)
+  IN NS ns.private.2kb.zip.
+  IN NS ns2.private.2kb.zip.
+ns  IN A 100.100.1.51
+ns2 IN A 100.100.1.52
+*   IN A 100.100.1.51

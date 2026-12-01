@@ -1,0 +1,8 @@
+#SPDX-License-Identifier: MIT-0
+---
+cni_version: "1.8.0"
+cni_dest: "/opt/cni/bin/"
+cni_config_path: "/etc/cni/net.d/10-nomad.conflist"
+cni_version_file: "/opt/cni/bin/.cni-plugins-version"
+cni_cache_dir: "/var/cache/cluster/cni"
+cni_required_plugins: [bridge, firewall, host-local, loopback, portmap, tuning]

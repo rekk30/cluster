@@ -1,0 +1,54 @@
+# Consul Agent Configuration
+datacenter = "{{ consul_datacenter }}"
+node_name   = "{{ consul_node_name | default(ansible_hostname) }}"
+data_dir    = "{{ consul_data_dir }}"
+bind_addr   = "{{ tailscale_ip }}"
+client_addr = "127.0.0.1 {{ tailscale_ip }}"
+
+{% set ns = namespace(consul_servers=[]) %}
+{% for host in groups['raspberry'] %}
+{% if hostvars[host].consul_roles is defined and 'server' in hostvars[host].consul_roles and hostvars[host].tailscale_ip is defined %}
+{% set ns.consul_servers = ns.consul_servers + [host] %}
+{% endif %}
+{% endfor %}
+
+{% if 'server' in consul_roles %}
+server = true
+bootstrap_expect = {{ ns.consul_servers | length }}
+
+retry_join = [
+{% for host in ns.consul_servers %}
+  "{{ hostvars[host].tailscale_ip }}"{% if not loop.last %},{% endif %}
+{% endfor %}
+]
+{% else %}
+server = false
+retry_join = [
+{% for host in ns.consul_servers %}
+  "{{ hostvars[host].tailscale_ip }}"{% if not loop.last %},{% endif %}
+{% endfor %}
+]
+{% endif %}
+
+# enable UI & DNS interface
+ui_config {
+  enabled = true
+}
+
+ports {
+  dns = 8600
+  http = 8500
+}
+
+# enable health check / metrics
+telemetry {
+  prometheus_retention_time = "24h"
+}
+
+acl {
+  enabled = {{ consul_acl_enabled | string | lower }}
+{% if consul_acl_enabled %}
+  default_policy = "deny"
+  enable_token_persistence = true
+{% endif %}
+}

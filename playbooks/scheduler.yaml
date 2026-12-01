@@ -1,0 +1,39 @@
+---
+- name: Reconcile the declared Nomad memory oversubscription setting
+  hosts: ampere1
+  gather_facts: false
+  become: false
+  tasks:
+    - name: Read and reconcile scheduler state from the controller
+      delegate_to: localhost
+      no_log: true
+      block:
+        - name: Read current scheduler configuration
+          uri:
+            url: http://100.100.1.52:4646/v1/operator/scheduler/configuration
+            headers:
+              X-Nomad-Token: "{{ lookup('env', 'NOMAD_TOKEN') }}"
+            return_content: true
+          register: _scheduler
+          retries: 3
+          delay: 2
+          until: _scheduler.status == 200
+
+        - name: Change only the declared setting with a revision guard
+          uri:
+            url: "http://100.100.1.52:4646/v1/operator/scheduler/configuration?cas={{ _scheduler.json.SchedulerConfig.ModifyIndex }}"
+            method: PUT
+            headers:
+              X-Nomad-Token: "{{ lookup('env', 'NOMAD_TOKEN') }}"
+            body_format: json
+            body: "{{ _scheduler.json.SchedulerConfig | combine({'MemoryOversubscriptionEnabled': nomad_memory_oversubscription_enabled | bool}) }}"
+            return_content: true
+          register: _scheduler_updated
+          when: _scheduler.json.SchedulerConfig.MemoryOversubscriptionEnabled != (nomad_memory_oversubscription_enabled | bool)
+          changed_when: true
+
+        - name: Reject a concurrent scheduler edit
+          assert:
+            that: _scheduler_updated.json.Updated
+            fail_msg: Scheduler changed concurrently; reread before retrying.
+          when: _scheduler_updated is changed

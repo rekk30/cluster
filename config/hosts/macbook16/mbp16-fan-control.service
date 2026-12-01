@@ -1,0 +1,13 @@
+[Unit]
+Description=MacBook16,1 hwmon fan controller
+After=systemd-modules-load.service
+Conflicts=t2fanrd.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/mbp16-fan-control
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

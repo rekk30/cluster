@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+
+for policy in /sys/devices/system/cpu/cpufreq/policy*; do
+  [ -w "$policy/scaling_governor" ] || continue
+  echo performance > "$policy/scaling_governor"
+done
+
+for gpu in /sys/class/drm/card*/device; do
+  [ -r "$gpu/vendor" ] || continue
+  [ "$(cat "$gpu/vendor")" = "0x1002" ] || continue
+  [ -w "$gpu/pp_power_profile_mode" ] && echo 5 > "$gpu/pp_power_profile_mode"
+  [ -w "$gpu/power_dpm_force_performance_level" ] && echo high > "$gpu/power_dpm_force_performance_level"
+done

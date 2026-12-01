@@ -1,0 +1,253 @@
+---
+# Host-backed configuration only. Allocation templates are deployed with jobs.
+# Preserve databases, user content, sessions, certificates and unrelated files.
+- import_playbook: dns-config.yaml
+- import_playbook: control-plane-consumers.yaml
+- import_playbook: strata-inference.yaml
+
+- name: Prepare declared cloud storage without registering or migrating volumes
+  hosts: ho:ampere1
+  tags: [cloud_storage]
+  become: true
+  gather_facts: false
+  vars:
+    cloud_storage_paths:
+      ho:
+        - {path: /var/lib/cluster/rabbitmq, owner: '999', mode: '0700'}
+      ampere1:
+        - {path: /var/lib/cluster/redis, owner: '999', mode: '0700'}
+        - {path: /var/cache/cluster/metamcp/uv, owner: '1001', mode: '0755'}
+  tasks:
+    - name: Prepare persistent data and architecture-native cache directories
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: "{{ item.owner }}"
+        group: "{{ item.owner }}"
+        mode: "{{ item.mode }}"
+      loop: "{{ cloud_storage_paths[inventory_hostname] }}"
+
+- name: Deliver repository-owned shared edge configuration
+  hosts: ho
+  become: true
+  gather_facts: false
+  vars:
+    glance_files:
+      - dynacat.yml
+      - pages/home.yml
+      - pages/blogs.yml
+      - widgets/services.yml
+      - widgets/status/cluster.yml
+      - widgets/status/torrents.yml
+      - widgets/f1/next-race.yml
+      - widgets/f1/drivers.yml
+      - widgets/f1/constructors.yml
+      - widgets/blogs/news.yml
+      - widgets/blogs/all.yml
+      - assets/chartdb.png
+      - assets/dbx.png
+      - assets/consul.svg
+      - assets/file-explorer.svg
+      - assets/grafana-mimir.svg
+      - assets/grafana.svg
+      - assets/litellm.svg
+      - assets/loki.svg
+      - assets/nomad.svg
+      - assets/open-webui.svg
+      - assets/qbittorrent.svg
+      - assets/rabbitmq.svg
+      - assets/rustfs.svg
+      - assets/searxng.svg
+      - assets/traefik.svg
+      - assets/docker.svg
+      - assets/penpot.svg
+      - assets/plex.svg
+      - assets/pocket-id.svg
+      - assets/telegram.svg
+      - assets/tinyauth.svg
+      - assets/metamcp.png
+      - assets/deep-tutor.png
+      - assets/marimo.svg
+      - assets/services-v8.css
+      - assets/services-v9.css
+      - assets/services.js
+  tasks:
+    - name: Create selected configuration directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      loop:
+        - /etc/cluster/glance
+        - /etc/cluster/glance/pages
+        - /etc/cluster/glance/widgets
+        - /etc/cluster/glance/widgets/status
+        - /etc/cluster/glance/widgets/f1
+        - /etc/cluster/glance/widgets/blogs
+        - /etc/cluster/glance/assets
+        - /etc/cluster/traefik/dynamic
+        - /var/lib/cluster/tinyauth/resources
+
+    - name: Deliver active Glance include closure and assets
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../config/dashboard/{{ item }}"
+        dest: "/etc/cluster/glance/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop: "{{ glance_files }}"
+      register: glance_delivery
+
+    - name: Deliver GitHub trending service source
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../services/github-trending/github-trending.py"
+        dest: /etc/cluster/glance/github-trending.py
+        owner: root
+        group: root
+        mode: "0644"
+      register: trending_delivery
+
+    - name: Deliver complete Traefik routing sources
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../{{ item.src }}"
+        dest: "/etc/cluster/traefik/dynamic/{{ item.dest }}"
+        owner: root
+        group: root
+        mode: "0600"
+      loop:
+        - {src: config/traefik/dynamic/traefik-dynamic.yaml, dest: traefik-dynamic.yaml}
+        - {src: config/traefik/dynamic/metamcp.yaml, dest: metamcp.yaml}
+        - {src: config/traefik/dynamic/penpot.yaml, dest: penpot.yaml}
+
+    - name: Remove retired recovery Traefik routes
+      ansible.builtin.file:
+        path: "/etc/cluster/traefik/dynamic/{{ item }}"
+        state: absent
+      loop:
+        - moni-h2.yaml
+        - moni-recovery-h2.yaml
+
+    - name: Remove retired recovery policy
+      ansible.builtin.file:
+        path: /etc/cluster/bubu-recovery
+        state: absent
+
+    - name: Deliver Tinyauth branding without touching account state
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../config/tinyauth/wallpaper.jpg"
+        dest: /var/lib/cluster/tinyauth/resources/wallpaper.jpg
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Find running shared config consumers
+      ansible.builtin.uri:
+        url: "{{ lookup('env', 'NOMAD_ADDR') }}/v1/job/{{ item }}/allocations"
+        status_code: [200, 404]
+        headers: {X-Nomad-Token: "{{ lookup('env', 'NOMAD_TOKEN') }}"}
+        return_content: true
+      loop: [glance, github-trending]
+      delegate_to: localhost
+      become: false
+      register: config_allocations
+      no_log: true
+      when: glance_delivery.changed or trending_delivery.changed
+
+    - name: Restart Glance and Trending after source changes
+      ansible.builtin.uri:
+        url: "{{ lookup('env', 'NOMAD_ADDR') }}/v1/client/allocation/{{ (item.json | selectattr('DesiredStatus', 'equalto', 'run') | selectattr('ClientStatus', 'equalto', 'running') | first).ID }}/restart"
+        method: PUT
+        timeout: 120
+        headers: {X-Nomad-Token: "{{ lookup('env', 'NOMAD_TOKEN') }}"}
+        body_format: json
+        body: {TaskName: "{{ item.item }}"}
+      loop: "{{ config_allocations.results | default([]) }}"
+      delegate_to: localhost
+      become: false
+      no_log: true
+      changed_when: true
+      when:
+        - glance_delivery.changed
+        - item.status | default(0) == 200
+        - item.json | default([]) | selectattr('DesiredStatus', 'equalto', 'run') | selectattr('ClientStatus', 'equalto', 'running') | list | length > 0
+
+- name: Deliver repository-owned MetaMCP search backend
+  hosts: ampere1
+  tags: [search_backend]
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Create search source directory
+      ansible.builtin.file:
+        path: /etc/cluster/metamcp/mcp-servers/search
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Deliver search module source
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../services/search/mcp/{{ item }}"
+        dest: "/etc/cluster/metamcp/mcp-servers/search/"
+        owner: root
+        group: root
+        mode: "0644"
+        directory_mode: "0755"
+      loop: [go.mod, go.sum, cmd, internal]
+      register: search_delivery
+
+    - name: Inspect the built search binary
+      ansible.builtin.stat:
+        path: /etc/cluster/metamcp/mcp-servers/search/search-mcp
+      register: search_binary
+
+    - name: Build search binary with the pinned Go toolchain
+      ansible.builtin.command:
+        argv: [docker, run, --rm, --pull=missing, --volume, /etc/cluster/metamcp/mcp-servers/search:/src, --workdir, /src, --env, GOCACHE=/src/.gocache, --env, GOMODCACHE=/src/.gomodcache, "golang:1.27-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea", go, build, -trimpath, -ldflags, -s -w, -o, search-mcp, ./cmd/search-mcp]
+      register: search_build
+      changed_when: true
+      when: search_delivery.changed or not search_binary.stat.exists
+
+    - name: Verify the built search binary starts
+      ansible.builtin.command:
+        argv: [docker, run, --rm, --volume, /etc/cluster/metamcp/mcp-servers/search:/src:ro, --entrypoint, /src/search-mcp, "golang:1.27-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea", -version]
+      changed_when: false
+      register: search_version
+      when: search_build.changed | default(false)
+
+    - name: Require a Linux build of the search binary
+      ansible.builtin.assert:
+        that: search_version.stdout is search('linux/')
+        fail_msg: "Built search binary is not a Linux executable: {{ search_version.stdout }}"
+      when: search_build.changed | default(false)
+
+    - name: Find running MetaMCP allocation after source changes
+      ansible.builtin.uri:
+        url: "{{ lookup('env', 'NOMAD_ADDR') }}/v1/job/metamcp/allocations"
+        status_code: [200, 404]
+        headers: {X-Nomad-Token: "{{ lookup('env', 'NOMAD_TOKEN') }}"}
+        return_content: true
+      delegate_to: localhost
+      become: false
+      register: metamcp_allocations
+      no_log: true
+      when: search_build.changed | default(false)
+
+    - name: Restart MetaMCP after source changes
+      ansible.builtin.uri:
+        url: "{{ lookup('env', 'NOMAD_ADDR') }}/v1/client/allocation/{{ (metamcp_allocations.json | selectattr('DesiredStatus', 'equalto', 'run') | selectattr('ClientStatus', 'equalto', 'running') | first).ID }}/restart"
+        method: PUT
+        timeout: 120
+        headers: {X-Nomad-Token: "{{ lookup('env', 'NOMAD_TOKEN') }}"}
+        body_format: json
+        body: {TaskName: metamcp}
+      delegate_to: localhost
+      become: false
+      no_log: true
+      changed_when: true
+      when:
+        - search_build.changed | default(false)
+        - metamcp_allocations.status | default(0) == 200
+        - metamcp_allocations.json | default([]) | selectattr('DesiredStatus', 'equalto', 'run') | selectattr('ClientStatus', 'equalto', 'running') | list | length > 0

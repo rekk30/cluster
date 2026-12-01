@@ -1,0 +1,10 @@
+- type: torrenting
+  title: qBittorrent
+  update-interval: 30s
+  hide-completed: true
+  hide-inactive: true
+  collapse-after: 0
+  hosts:
+    - url: http://100.100.2.2:8080
+      username: admin
+      password: ${QBITTORRENT_PASSWORD}

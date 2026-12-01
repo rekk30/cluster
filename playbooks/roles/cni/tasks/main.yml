@@ -1,0 +1,178 @@
+# SPDX-License-Identifier: MIT-0
+---
+- name: Ensure running on Linux
+  ansible.builtin.assert:
+    that:
+      - ansible_system == 'Linux'
+    fail_msg: "This role only supports Linux platforms."
+
+- name: Map Ansible architecture to CNI architecture
+  ansible.builtin.set_fact:
+    cni_arch: >-
+      {{
+        {
+          'x86_64': 'amd64',
+          'aarch64': 'arm64',
+          'armv7l': 'arm',
+          'armv6l': 'arm',
+          'ppc64le': 'ppc64le',
+          's390x': 's390x',
+          'riscv64': 'riscv64'
+        }.get(ansible_architecture, ansible_architecture)
+      }}
+
+- name: Fail on unsupported architecture
+  ansible.builtin.fail:
+    msg: "Architecture {{ ansible_architecture }} (mapped to {{ cni_arch }}) is not supported by CNI plugins."
+  when: cni_arch not in ['amd64', 'arm64', 'arm', 'ppc64le', 's390x', 'riscv64']
+
+- name: Set CNI plugin filename and URLs
+  ansible.builtin.set_fact:
+    cni_install_id: "linux-{{ cni_arch }}-v{{ cni_version }}"
+    cni_filename: "cni-plugins-linux-{{ cni_arch }}-v{{ cni_version }}.tgz"
+    cni_url: "https://github.com/containernetworking/plugins/releases/download/v{{ cni_version }}/cni-plugins-linux-{{ cni_arch }}-v{{ cni_version }}.tgz"
+    cni_checksum_url: "https://github.com/containernetworking/plugins/releases/download/v{{ cni_version }}/cni-plugins-linux-{{ cni_arch }}-v{{ cni_version }}.tgz.sha256"
+
+- name: Create directory for CNI plugins
+  ansible.builtin.file:
+    path: "{{ cni_dest }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Create directory for CNI configuration file
+  ansible.builtin.file:
+    path: "{{ cni_config_path | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Check installed CNI plugin version
+  ansible.builtin.stat:
+    path: "{{ cni_version_file }}"
+  register: cni_installed_version_file
+
+- name: Read installed CNI plugin version
+  ansible.builtin.slurp:
+    path: "{{ cni_version_file }}"
+  register: cni_installed_version_content
+  when: cni_installed_version_file.stat.exists
+
+- name: Set installed CNI plugin version fact
+  ansible.builtin.set_fact:
+    cni_installed_id: >-
+      {{
+        (cni_installed_version_content.content | b64decode | trim)
+        if cni_installed_version_file.stat.exists
+        else ''
+      }}
+
+- name: Check required installed CNI executables
+  ansible.builtin.stat:
+    path: "{{ cni_dest }}/{{ item }}"
+    get_checksum: false
+    get_mime: false
+  loop: "{{ cni_required_plugins }}"
+  register: cni_plugins
+
+- name: Determine whether installation or repair is required
+  ansible.builtin.set_fact:
+    cni_install_needed: >-
+      {{ cni_installed_id != cni_install_id or
+         (cni_plugins.results | selectattr('stat.exists') | selectattr('stat.isreg') |
+          selectattr('stat.executable') | list | length) != (cni_required_plugins | length) }}
+
+- name: Install verified CNI archive only when needed
+  when: cni_install_needed | bool
+  block:
+    - name: Create managed download cache
+      ansible.builtin.file:
+        path: "{{ cni_cache_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Download CNI archive with native checksum-URL verification
+      ansible.builtin.get_url:
+        url: "{{ cni_url }}"
+        dest: "{{ cni_cache_dir }}/{{ cni_filename }}"
+        mode: "0644"
+        checksum: "sha256:{{ cni_checksum_url }}"
+        timeout: 60
+      register: cni_download
+      retries: 3
+      delay: 5
+      until: cni_download is succeeded
+
+    - name: Extract verified CNI plugins
+      ansible.builtin.unarchive:
+        src: "{{ cni_cache_dir }}/{{ cni_filename }}"
+        dest: "{{ cni_dest }}"
+        remote_src: true
+        mode: "0755"
+        owner: root
+        group: root
+      notify: Restart Nomad
+
+    - name: Inspect required executables after extraction
+      ansible.builtin.stat:
+        path: "{{ cni_dest }}/{{ item }}"
+        get_checksum: false
+        get_mime: false
+      loop: "{{ cni_required_plugins }}"
+      register: cni_extracted_plugins
+
+    - name: Refuse to mark an incomplete installation as successful
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists and item.stat.isreg and item.stat.executable
+      loop: "{{ cni_extracted_plugins.results }}"
+
+    - name: Record successfully installed version and architecture
+      ansible.builtin.copy:
+        content: "{{ cni_install_id }}\n"
+        dest: "{{ cni_version_file }}"
+        mode: "0644"
+        owner: root
+        group: root
+      notify: Restart Nomad
+  always:
+    - name: Remove managed archive after success or failure
+      ansible.builtin.file:
+        path: "{{ cni_cache_dir }}/{{ cni_filename }}"
+        state: absent
+
+- name: Configure CNI bridge network
+  ansible.builtin.copy:
+    content: |
+      {
+        "cniVersion": "0.4.0",
+        "name": "nomad",
+        "plugins": [
+          {
+            "type": "bridge",
+            "bridge": "nomad0",
+            "isGateway": true,
+            "ipMasq": true,
+            "ipam": {
+              "type": "host-local",
+              "subnet": "172.26.64.0/20",
+              "routes": [
+                { "dst": "0.0.0.0/0" }
+              ]
+            }
+          },
+          {
+            "type": "portmap",
+            "capabilities": { "portMappings": true }
+          }
+        ]
+      }
+    dest: "{{ cni_config_path }}"
+    mode: "0644"
+    owner: root
+    group: root
+  notify: Restart Nomad
