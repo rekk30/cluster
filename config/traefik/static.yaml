@@ -84,6 +84,10 @@ log:
 accessLog:
   filePath: "/var/log/traefik/access.log"
   format: json
+  # Query values can carry credentials (Penpot MCP userToken); never log them.
+  fields:
+    queryParameters:
+      defaultMode: drop
   filters:
     statusCodes:
       - "400-499"

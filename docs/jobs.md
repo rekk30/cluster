@@ -28,6 +28,7 @@
 | obsidian-mcp | `jobs/knowledge/obsidian-mcp.hcl` |
 | obsidian-vault | `jobs/knowledge/obsidian-vault.hcl` |
 | open-webui | `jobs/ai/open-webui.hcl` |
+| orca-hub | `jobs/ai/orca-hub.hcl` |
 | penpot | `jobs/design/penpot.hcl` |
 | penpot-mcp | `jobs/design/penpot-mcp.hcl` |
 | plex | `jobs/media/plex.hcl` |

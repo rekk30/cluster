@@ -1,0 +1,24 @@
+http:
+  routers:
+    orca-pair:
+      rule: "Host(`orca.private.2kb.zip`) && PathPrefix(`/pair`)"
+      entryPoints:
+        - websecure-private
+      service: orca-pair-service
+      middlewares: [control-plane-admins, forwarded-headers]
+      priority: 200
+    orca:
+      rule: "Host(`orca.private.2kb.zip`)"
+      entryPoints:
+        - websecure-private
+      service: orca-service
+      middlewares: [control-plane-admins, forwarded-headers]
+  services:
+    orca-service:
+      loadBalancer:
+        servers:
+          - url: "http://100.100.1.51:6768"
+    orca-pair-service:
+      loadBalancer:
+        servers:
+          - url: "http://100.100.1.51:6769"

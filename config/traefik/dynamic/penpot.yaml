@@ -8,8 +8,27 @@ http:
       priority: 100
       service: penpot-http
       tls: {}
-    # Penpot MCP stays tailnet-only: the protocol carries userToken in the
-    # query string, which must not reach public access logs.
+    # Penpot MCP is also reachable from the public entrypoint on the Penpot
+    # host, so clients without Tailscale can use the URL the UI advertises.
+    # The protocol carries userToken in the query string; Traefik 3.5 logs
+    # query strings, so the key is revocable per user and expires.
+    penpot-mcp-stream-public:
+      rule: "Host(`penpot.2kb.zip`) && Path(`/mcp/stream`)"
+      entryPoints:
+        - websecure
+      priority: 200
+      service: penpot-mcp-http
+      middlewares:
+        - penpot-mcp-stream-path
+      tls: {}
+    penpot-mcp-ws-public:
+      rule: "Host(`penpot.2kb.zip`) && Path(`/mcp/ws`)"
+      entryPoints:
+        - websecure
+      priority: 200
+      service: penpot-mcp-ws
+      tls: {}
+    # Tailnet path kept for hosts that do not resolve the public name.
     penpot-mcp-stream:
       rule: "Host(`penpot-mcp.private.2kb.zip`) && Path(`/mcp/stream`)"
       entryPoints:

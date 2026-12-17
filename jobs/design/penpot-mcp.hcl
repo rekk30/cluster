@@ -48,10 +48,8 @@ job "penpot-mcp" {
       driver         = "docker"
 
       config {
-        image   = "registry.private.2kb.zip/penpot-mcp:2.18.5@sha256:2046d9330905a54af600f21e4e9e2ac73c21b06d7c9a71eee470300a8b4b220f"
-        ports   = ["http", "ws"]
-        command = "node"
-        args    = ["/app/mcp/packages/server/dist/index.js", "--multi-user"]
+        image = "penpotapp/mcp:2.20.0@sha256:1617ea99f7686fb0a4806e03085a132aba01cbba60fceb4dae4eb3772fcf1677"
+        ports = ["http", "ws"]
       }
 
       env {

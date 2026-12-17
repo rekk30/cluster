@@ -94,7 +94,7 @@ EOF
       }
 
       config {
-        image = "traefik:v3.5.4@sha256:4df0a50fcf71b454c0d7ad17675776dc8d37359deae3291895bdaa008c1b9972"
+        image = "traefik:v3.6.25@sha256:31267173a15b4944e797a76ffd9c419707c8d8b32fe5b610f80cd0cfa05f372d"
         args = [
           "--configFile=/etc/traefik/traefik-static.yaml",
         ]
