@@ -121,6 +121,7 @@
         - {src: config/traefik/dynamic/metamcp.yaml, dest: metamcp.yaml}
         - {src: config/traefik/dynamic/penpot.yaml, dest: penpot.yaml}
         - {src: config/traefik/dynamic/orca.yaml, dest: orca.yaml}
+        - {src: config/traefik/dynamic/itsaplan.yaml, dest: itsaplan.yaml}
 
     - name: Remove retired recovery Traefik routes
       ansible.builtin.file:

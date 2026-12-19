@@ -1,0 +1,55 @@
+http:
+  routers:
+    itsaplan-http:
+      rule: "Host(`plan.2kb.zip`)"
+      entryPoints:
+        - web
+      priority: 100
+      service: itsaplan-web
+      middlewares:
+        - itsaplan-https
+    # API paths keep their public /api prefix; Traefik strips it before the API.
+    itsaplan-api:
+      rule: "Host(`plan.2kb.zip`) && PathPrefix(`/api`)"
+      entryPoints:
+        - websecure
+      priority: 200
+      service: itsaplan-api
+      middlewares:
+        - itsaplan-api-strip
+      tls: {}
+    # MCP OAuth discovery documents live on the app host and are served by the API.
+    itsaplan-discovery:
+      rule: "Host(`plan.2kb.zip`) && (PathPrefix(`/.well-known/oauth-authorization-server`) || PathPrefix(`/.well-known/oauth-protected-resource`) || PathPrefix(`/.well-known/openid-configuration`))"
+      entryPoints:
+        - websecure
+      priority: 200
+      service: itsaplan-api
+      tls: {}
+    itsaplan:
+      rule: "Host(`plan.2kb.zip`)"
+      entryPoints:
+        - websecure
+      priority: 100
+      service: itsaplan-web
+      tls: {}
+
+  middlewares:
+    itsaplan-https:
+      redirectScheme:
+        scheme: https
+        permanent: true
+    itsaplan-api-strip:
+      stripPrefix:
+        prefixes:
+          - "/api"
+
+  services:
+    itsaplan-api:
+      loadBalancer:
+        servers:
+          - url: "http://100.96.114.116:8085"
+    itsaplan-web:
+      loadBalancer:
+        servers:
+          - url: "http://100.96.114.116:8084"

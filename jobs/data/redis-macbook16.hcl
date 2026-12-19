@@ -11,8 +11,10 @@ job "redis-macbook16" {
 
   update {
     max_parallel     = 1
+    canary           = 0
+    auto_revert      = true
     min_healthy_time = "10s"
-    healthy_deadline = "1m"
+    healthy_deadline = "2m"
   }
 
   group "redis-macbook16" {
@@ -146,8 +148,8 @@ job "redis-macbook16" {
           name     = "redis-macbook16-metrics"
           type     = "http"
           path     = "/metrics"
-          interval = "30s"
-          timeout  = "10s"
+          interval = "15s"
+          timeout  = "5s"
         }
       }
     }

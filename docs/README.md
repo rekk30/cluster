@@ -14,6 +14,7 @@ Source/config contracts. Live state overrides old measurements; `running` ≠ he
 | Job rules | [design/nomad-consul.md](design/nomad-consul.md) |
 | OpenCode (manual config) | [workloads/opencode.md](workloads/opencode.md) |
 | Orca hub | [workloads/orca.md](workloads/orca.md) |
+| It's a Plan | [workloads/itsaplan.md](workloads/itsaplan.md) |
 | Strata model/cache | [workloads/strata.md](workloads/strata.md) |
 | Marimo | [workloads/marimo.md](workloads/marimo.md) |
 | PostgreSQL/Plex/qBittorrent/Filebrowser | [workloads/media.md](workloads/media.md) |

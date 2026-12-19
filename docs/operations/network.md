@@ -24,7 +24,7 @@ Need `NOERROR` + matching SOA + expected answers; `dig` exit 0 alone means nothi
 
 ## Traefik / Glance
 
-Sources: `config/traefik/static.yaml`, `config/traefik/dynamic/{traefik-dynamic,metamcp,penpot}.yaml`. Static renders to `/etc/cluster/traefik/traefik-static.yaml` with scoped ACL tokens; never copy raw source over runtime. Public `web`/`websecure` entrypoints bind the Ho public IP, injected from SOPS `HO_PUBLIC_IP` (repo holds `203.0.113.10` placeholders); private entrypoints stay on `100.100.1.51`. Rendering requires `just secret-exec` and asserts the address is an IPv4. Dynamic reloads via file provider.
+Sources: `config/traefik/static.yaml`, `config/traefik/dynamic/{traefik-dynamic,metamcp,penpot,orca,itsaplan}.yaml`. Static renders to `/etc/cluster/traefik/traefik-static.yaml` with scoped ACL tokens; never copy raw source over runtime. Public `web`/`websecure` entrypoints bind the Ho public IP, injected from SOPS `HO_PUBLIC_IP` (repo holds `203.0.113.10` placeholders); private entrypoints stay on `100.100.1.51`. Rendering requires `just secret-exec` and asserts the address is an IPv4. Dynamic reloads via file provider.
 
 502 drill: registered address/port → cross-node reachability → listener/mapping → proxy. Bridge services/checks use `address_mode=host`; don't advertise unroutable IPv6/link-local. DNS failure ≠ auth failure ≠ backend failure.
 

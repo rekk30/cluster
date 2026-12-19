@@ -1,7 +1,5 @@
 # Active jobs
 
-38 repo definitions, all live `running`, namespace `default`. One file per ID; no deploy-all contract. Table is parsed by `just check` — keep the `| id | \`path.hcl\` |` shape.
-
 | ID | Source |
 | --- | --- |
 | alloy-system | `jobs/observability/alloy-system.hcl` |
@@ -18,6 +16,8 @@
 | github-trending | `jobs/dashboard/github-trending.hcl` |
 | glance | `jobs/dashboard/glance.hcl` |
 | grafana | `jobs/observability/grafana.hcl` |
+| itsaplan | `jobs/knowledge/itsaplan.hcl` |
+| itsaplan-migrate | `jobs/knowledge/itsaplan-migrate.hcl` |
 | litellm | `jobs/ai/litellm.hcl` |
 | loki | `jobs/observability/loki.hcl` |
 | marimo-hub | `jobs/notebooks/marimo-hub.hcl` |
